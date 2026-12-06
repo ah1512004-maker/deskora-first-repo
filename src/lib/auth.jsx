@@ -35,7 +35,7 @@ export function useLogout() {
   return async () => {
     loggingOut = true;
     await logout();
-    navigate('/', { replace: true });
+    navigate('/login', { replace: true });
   };
 }
 
@@ -43,7 +43,7 @@ export function RequireAuth({ children }) {
   const { me, loading } = useAuth();
   const location = useLocation();
   if (loading) return <Loading />;
-  if (!me) return loggingOut ? <Navigate to="/" replace /> : <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!me) return loggingOut ? <Navigate to="/login" replace /> : <Navigate to="/login" replace state={{ from: location.pathname }} />;
   loggingOut = false;
   return children;
 }

@@ -78,6 +78,7 @@ export default function Login() {
           Customer of a company on Deskora? <Link to="/register">Create a customer account</Link>
         </p>
         <p className="auth-switch">Exploring the demo? <Link to="/roles">Try all 4 roles</Link></p>
+        <p className="auth-switch">New to Deskora? <Link to="/home">See what Deskora does</Link></p>
       </div>
     </section>
   );

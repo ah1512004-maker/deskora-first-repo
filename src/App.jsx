@@ -85,7 +85,9 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route element={<MarketingLayout />}>
-          <Route path="/" element={<Home />} />
+          {/* The login page is the entry point; the landing page lives at /home */}
+          <Route path="/" element={<Login />} />
+          <Route path="/home" element={<Home />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />

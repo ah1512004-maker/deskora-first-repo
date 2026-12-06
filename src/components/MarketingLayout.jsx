@@ -24,12 +24,12 @@ export default function MarketingLayout() {
         </button>
         </div>
         <nav id="site-nav" className={`site-nav${open ? ' open' : ''}`} aria-label="Main navigation">
-          <Link to="/#features">Features</Link>
-          <Link to="/#how">How it works</Link>
+          <Link to="/home#features">Features</Link>
+          <Link to="/home#how">How it works</Link>
           <NavLink to="/pricing">Pricing</NavLink>
-          <Link to="/#about">About</Link>
-          <Link to="/#faq">FAQ</Link>
-          <Link to="/#contact">Contact</Link>
+          <Link to="/home#about">About</Link>
+          <Link to="/home#faq">FAQ</Link>
+          <Link to="/home#contact">Contact</Link>
           {me ? (
             <>
               <button type="button" className="nav-link-btn" onClick={() => logout()}>Log out</button>
@@ -57,15 +57,15 @@ export default function MarketingLayout() {
           <div className="footer-cols">
             <div>
               <h4>Product</h4>
-              <Link to="/#features">Features</Link>
+              <Link to="/home#features">Features</Link>
               <Link to="/pricing">Pricing</Link>
               <Link to="/help/acme">Help center demo</Link>
             </div>
             <div>
               <h4>Company</h4>
-              <Link to="/#about">About</Link>
-              <Link to="/#faq">FAQ</Link>
-              <Link to="/#contact">Contact</Link>
+              <Link to="/home#about">About</Link>
+              <Link to="/home#faq">FAQ</Link>
+              <Link to="/home#contact">Contact</Link>
             </div>
             <div>
               <h4>Account</h4>

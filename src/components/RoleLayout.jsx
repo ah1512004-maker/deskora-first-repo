@@ -46,7 +46,7 @@ export default function RoleLayout({ area }) {
   const [workspaceName, pill] = config.workspace(me);
   const onLogout = async () => {
     await logout();
-    navigate('/');
+    navigate('/login');
   };
 
   return (
