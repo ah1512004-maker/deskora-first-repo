@@ -1,13 +1,48 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Inbox, StickyNote, BookOpen, Globe, UserCog, ChartColumn, ArrowRight, Sparkles,
+  Inbox, StickyNote, BookOpen, Globe, UserCog, ChartColumn, ArrowRight, Sparkles, Mail, ShieldCheck, Headphones, User,
 } from 'lucide-react';
-import { login } from '../../data/api.js';
+import { login, submitContactMessage } from '../../data/api.js';
+import { dashboardPath } from '../../data/roles.js';
+import { useToast } from '../../lib/toast.jsx';
+import PlanCards, { CycleToggle } from '../../components/PlanCards.jsx';
+import { FAQ } from './Pricing.jsx';
 import { DEMO_LOGIN } from '../../data/seed.js';
 import { TRIAL_DAYS } from '../../data/plans.js';
 import { useAction, useDocumentTitle } from '../../lib/hooks.js';
-import { Alert } from '../../components/ui.jsx';
+import { Alert, Field } from '../../components/ui.jsx';
+
+const ROLES_INFO = [
+  { icon: ShieldCheck, title: 'Super Admin', text: 'Runs the Deskora platform and looks after every company.' },
+  { icon: UserCog, title: 'Company Admin', text: 'Sets up the workspace, invites the team and manages the plan.' },
+  { icon: Headphones, title: 'Support Agent', text: 'Answers tickets, writes notes and keeps customers happy.' },
+  { icon: User, title: 'Customer', text: 'Sends requests and follows their status in one place.' },
+];
+
+function ContactForm() {
+  const toast = useToast();
+  const [form, setForm] = useState({ name: '', email: '', company: '', message: '' });
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const send = useAction(async () => {
+    await submitContactMessage(form);
+    setForm({ name: '', email: '', company: '', message: '' });
+    toast('Thanks! We will get back to you within one business day.');
+  });
+  return (
+    <form className="card form contact-form" onSubmit={(e) => { e.preventDefault(); send.run(); }}>
+      <div className="form-grid-2">
+        <Field label="Name">{(id) => <input id={id} autoComplete="name" value={form.name} onChange={set('name')} required />}</Field>
+        <Field label="Work email">{(id) => <input id={id} type="email" autoComplete="email" value={form.email} onChange={set('email')} required />}</Field>
+      </div>
+      <Field label="Company (optional)">{(id) => <input id={id} autoComplete="organization" value={form.company} onChange={set('company')} />}</Field>
+      <Field label="How can we help?">{(id) => <textarea id={id} rows={4} value={form.message} onChange={set('message')} required />}</Field>
+      <Alert>{send.error}</Alert>
+      <button className="btn btn-primary" disabled={send.busy}>{send.busy ? 'Sending…' : 'Send message'}</button>
+      <p className="muted small">Demo: the message is saved in this browser and shown to the super admin.</p>
+    </form>
+  );
+}
 
 const FEATURES = [
   { icon: Inbox, title: 'One shared inbox', text: 'Email, chat and help center requests land in one list. Filter by status, priority or owner and never lose a ticket.' },
@@ -54,9 +89,10 @@ export default function Home() {
   useDocumentTitle('');
   const navigate = useNavigate();
   const { hash } = useLocation();
+  const [cycle, setCycle] = useState('monthly');
   const demo = useAction(async () => {
-    await login(DEMO_LOGIN.email, DEMO_LOGIN.password);
-    navigate('/app');
+    const user = await login(DEMO_LOGIN.email, DEMO_LOGIN.password);
+    navigate(dashboardPath(user.role));
   });
 
   useEffect(() => {
@@ -101,9 +137,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section section-alt">
+      <section id="how" className="section section-alt">
         <div className="section-head">
-          <h2>Up and running in three steps</h2>
+          <h2>How Deskora works</h2>
+          <p>Up and running in three steps.</p>
         </div>
         <ol className="steps">
           <li><strong>Create your workspace</strong>Sign up, name your company and pick a plan. Your help center goes live straight away.</li>
@@ -112,9 +149,70 @@ export default function Home() {
         </ol>
       </section>
 
+      <section id="pricing" className="section">
+        <div className="section-head">
+          <h2>Simple pricing per agent</h2>
+          <p>Every plan starts with a {TRIAL_DAYS}-day free trial. Customers are always free.</p>
+          <CycleToggle cycle={cycle} onChange={setCycle} />
+        </div>
+        <PlanCards
+          cycle={cycle}
+          renderAction={(plan) => (
+            <Link to={`/signup?plan=${plan.id}&cycle=${cycle}`} className={`btn ${plan.popular ? 'btn-primary' : 'btn-outline'} btn-block`}>
+              Get started
+            </Link>
+          )}
+        />
+      </section>
+
+      <section id="about" className="section section-alt">
+        <div className="section-head">
+          <h2>About Deskora</h2>
+          <p>
+            Deskora started as a university project with one idea: support work should feel calm. We bring a company&apos;s
+            team, its customers and the people who run the platform together in one simple tool.
+          </p>
+        </div>
+        <div className="feature-grid four">
+          {ROLES_INFO.map(({ icon: Icon, title, text }) => (
+            <article key={title} className="feature">
+              <span className="feature-icon"><Icon size={22} aria-hidden="true" /></span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="faq" className="section">
+        <div className="section-head"><h2>Frequently asked questions</h2></div>
+        <div className="faq">
+          {FAQ.map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section id="contact" className="section section-alt">
+        <div className="contact-grid">
+          <div>
+            <h2>Talk to us</h2>
+            <p className="muted">Questions about plans, a demo for your team, or help getting started? Send us a message.</p>
+            <ul className="contact-points">
+              <li><Mail size={18} aria-hidden="true" /> hello@deskora.app</li>
+              <li><Headphones size={18} aria-hidden="true" /> Sunday to Thursday, 9:00–17:00</li>
+            </ul>
+          </div>
+          <ContactForm />
+        </div>
+      </section>
+
       <section className="cta-band">
         <h2>Give your customers a calmer kind of support.</h2>
-        <p>Try every feature free for {TRIAL_DAYS} days. Prices start at $15 per agent per month.</p>
+        <p>Try every feature free for {TRIAL_DAYS} days. Prices start at ₺499 per agent per month.</p>
         <div className="hero-actions center">
           <Link to="/signup" className="btn btn-primary btn-lg">Start free trial</Link>
           <Link to="/pricing" className="btn btn-ghost-light btn-lg">See pricing</Link>

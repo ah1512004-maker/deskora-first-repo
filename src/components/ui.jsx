@@ -1,6 +1,8 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, CircleAlert, CircleCheck } from 'lucide-react';
+import {
+  X, CircleAlert, CircleCheck, Eye, EyeOff, Search, ChevronLeft, ChevronRight,
+} from 'lucide-react';
 import { initials, STATUS_LABELS, PRIORITY_LABELS } from '../lib/format.js';
 
 export function Logo({ to = '/', light = false }) {
@@ -103,10 +105,122 @@ export function PageHeader({ title, subtitle, actions }) {
   );
 }
 
-export function Loading({ label = 'Loading…' }) {
-  return <div className="loading" role="status"><span className="spinner" aria-hidden="true" />{label}</div>;
+/** Loading placeholder: grey skeleton lines that pulse. */
+export function Loading({ label = 'Loading…', lines = 4 }) {
+  return (
+    <div className="skeleton-block" role="status" aria-label={label}>
+      {Array.from({ length: lines }, (_, i) => <Skeleton key={i} width={`${90 - (i % 3) * 18}%`} />)}
+    </div>
+  );
 }
 
-export function ErrorState({ error }) {
-  return <Alert>{error?.message ?? 'Something went wrong.'}</Alert>;
+export function Skeleton({ width = '100%', height = 14, round = false }) {
+  return <span className={`skeleton${round ? ' round' : ''}`} style={{ width, height }} aria-hidden="true" />;
+}
+
+export function ErrorState({ error, onRetry }) {
+  return (
+    <div className="error-state">
+      <Alert>{error?.message ?? 'Something went wrong.'}</Alert>
+      {onRetry && <button className="btn btn-outline btn-sm" onClick={onRetry}>Try again</button>}
+    </div>
+  );
+}
+
+/** Password input with a show/hide button. Takes the same props as <input>. */
+export function PasswordInput(props) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="password-input">
+      <input {...props} type={visible ? 'text' : 'password'} />
+      <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'} title={visible ? 'Hide password' : 'Show password'}>
+        {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+      </button>
+    </div>
+  );
+}
+
+/** Search box with an icon. */
+export function SearchInput({ value, onChange, placeholder = 'Search', label, className = '' }) {
+  return (
+    <label className={`search ${className}`}>
+      <Search size={16} aria-hidden="true" />
+      <input type="search" placeholder={placeholder} aria-label={label ?? placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+/** "Are you sure?" dialog. */
+export function ConfirmDialog({
+  title = 'Are you sure?', message, confirmLabel = 'Confirm', danger = false, onConfirm, onCancel,
+}) {
+  return (
+    <Modal
+      title={title}
+      onClose={onCancel}
+      footer={(
+        <>
+          <button className="btn btn-text" onClick={onCancel}>Cancel</button>
+          <button className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} autoFocus>{confirmLabel}</button>
+        </>
+      )}
+    >
+      <p>{message}</p>
+    </Modal>
+  );
+}
+
+/**
+ * Dropdown menu. `trigger` is the button content; `children` are the menu items
+ * (use <button className="menu-item"> or <Link className="menu-item">).
+ */
+export function Dropdown({ trigger, label, children, align = 'right', className = '' }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  return (
+    <div className={`dropdown ${className}`} ref={ref}>
+      <button type="button" className="dropdown-trigger" aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
+        {trigger}
+      </button>
+      {open && (
+        <div className={`dropdown-menu align-${align}`} role="menu" onClick={(e) => { if (e.target.closest('.menu-item')) setOpen(false); }}>
+          {typeof children === 'function' ? children(() => setOpen(false)) : children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Splits a list into pages. Returns { page, setPage, pageCount, items }. */
+export function usePagination(list = [], pageSize = 10) {
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(list.length / pageSize));
+  const current = Math.min(page, pageCount);
+  return { page: current, setPage, pageCount, total: list.length, pageSize, items: list.slice((current - 1) * pageSize, current * pageSize) };
+}
+
+export function Pagination({ page, pageCount, total, pageSize, setPage }) {
+  if (pageCount <= 1) return null;
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+  return (
+    <nav className="pagination" aria-label="Pages">
+      <span className="muted small">{from}–{to} of {total}</span>
+      <div className="pagination-buttons">
+        <button className="icon-btn" onClick={() => setPage(page - 1)} disabled={page === 1} aria-label="Previous page"><ChevronLeft size={18} /></button>
+        {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
+          <button key={n} className={`page-btn${n === page ? ' active' : ''}`} onClick={() => setPage(n)} aria-current={n === page ? 'page' : undefined}>{n}</button>
+        ))}
+        <button className="icon-btn" onClick={() => setPage(page + 1)} disabled={page === pageCount} aria-label="Next page"><ChevronRight size={18} /></button>
+      </div>
+    </nav>
+  );
 }

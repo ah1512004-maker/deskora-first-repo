@@ -12,10 +12,18 @@ Open the **`view`** folder and double-click **`index.html`**. The whole app open
 
 `view/index.html` always holds the latest work on that branch, so to review someone's work: switch to their branch (`git checkout their-branch` and `git pull`) and double-click `view/index.html`.
 
-- **Demo login:** `demo@deskora.app` / `demo1234`, or click **Try the live demo** on the home page.
+- **Demo logins** (password `demo1234` for all, or use the buttons on the login page):
+  - Super Admin: `super@deskora.app`
+  - Company Admin: `demo@deskora.app`
+  - Support Agent: `lena@acmecloud.example`
+  - Customer: `jordan@northwind.example`
+- **Start page:** opening Deskora shows the **Login** page with the 4 demo accounts. The landing page is at `#/home`. Logging out returns to the Login page.
+- **Role dashboards (integrated):** log in with a demo account and you land on your role's dashboard: `/app/super-admin`, `/app/company-admin`, `/app/agent` or `/app/customer`. All four share one demo database in localStorage, so a ticket created by the customer, assigned by the admin and answered by the agent shows up everywhere. You can also pick a role without a password at `#/roles`. Old addresses (`/admin`, `/company`, `/agent`, `/customer`, `/platform`, `/portal`) redirect to the new ones.
 - **Demo card at signup:** `4242 4242 4242 4242`, any future date, any 3 digits. No real payment is made.
 
 > ⚠️ There are two `index.html` files. Open **`view/index.html`** to see the app. The `index.html` in the main folder is only Vite's starting file and shows a blank page if you double-click it.
+
+> 👉 **Building one of the four dashboards?** Read [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md): roles, routes, the shared API, notifications, components and how to connect your pages.
 
 ---
 
@@ -115,6 +123,39 @@ All the code is in the `src` folder. **To change a page, open its file below, ed
 | Settings | `/app/settings` | `src/pages/app/Settings.jsx` |
 | Billing | `/app/billing` | `src/pages/app/Billing.jsx` |
 | Side menu and top bar | all app pages | `src/components/AppLayout.jsx` |
+
+### Super Admin dashboard (manages the whole platform)
+
+UI only for now: sample data from `src/data/adminMock.js`, buttons don't do anything yet, and there is no login check.
+
+| Page | Address | File |
+|---|---|---|
+| Dashboard overview | `/admin` | `src/pages/admin/AdminDashboard.jsx` |
+| Companies management | `/admin/companies` | `src/pages/admin/CompaniesManagement.jsx` |
+| Subscription plans management | `/admin/plans` | `src/pages/admin/SubscriptionPlans.jsx` |
+| Platform users management | `/admin/users` | `src/pages/admin/PlatformUsers.jsx` |
+| Payments & revenue | `/admin/payments` | `src/pages/admin/PaymentsRevenue.jsx` |
+| Platform settings | `/admin/settings` | `src/pages/admin/PlatformSettings.jsx` |
+| Side menu | all admin pages | `src/components/AdminLayout.jsx` |
+
+### Role dashboards (Company Admin, Support Agent, Customer)
+
+UI only, like the Super Admin dashboard: sample data from `src/data/roleMock.js`. Only the overview pages are built. The other side-menu links open a "coming soon" page. A **View as** bar at the top of every dashboard switches between the four roles.
+
+| Dashboard | Who it is for | Address | File |
+|---|---|---|---|
+| Company Admin | The company owner who uses Deskora for customer support | `/company` | `src/pages/company/CompanyDashboard.jsx` |
+| Support Agent | The employee who answers customers | `/agent` | `src/pages/agent/AgentDashboard.jsx` |
+| Customer | The customer who has a problem | `/customer` | `src/pages/customer/CustomerDashboard.jsx` |
+
+Shared by all four dashboards:
+
+| File | What it does |
+|---|---|
+| `src/components/RoleLayout.jsx` | Side menu, top bar and **View as** bar |
+| `src/components/DashboardUi.jsx` | Number cards, ring chart, progress bars, status pills |
+| `src/styles/dashboards.css` | Dashboard-only styles (kept apart from `styles.css`) |
+| `src/pages/shared/ComingSoon.jsx` | Placeholder for pages that aren't built yet |
 
 ### Customer help center (public)
 

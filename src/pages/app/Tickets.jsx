@@ -4,7 +4,7 @@ import { listTickets, listTeam } from '../../data/api.js';
 import { useQuery, useDocumentTitle } from '../../lib/hooks.js';
 import { timeAgo, CHANNEL_LABELS } from '../../lib/format.js';
 import {
-  PageHeader, Loading, ErrorState, StatusBadge, PriorityBadge, Avatar, EmptyState,
+  PageHeader, Loading, ErrorState, StatusBadge, PriorityBadge, Avatar, EmptyState, Pagination, usePagination,
 } from '../../components/ui.jsx';
 
 const STATUS_TABS = [
@@ -28,6 +28,7 @@ export default function Tickets() {
   };
   const { data: tickets, loading, error } = useQuery(() => listTickets(filters), [params.toString()]);
   const { data: team } = useQuery(listTeam);
+  const pages = usePagination(tickets ?? [], 10);
 
   const setFilter = (key, value) => {
     const next = new URLSearchParams(params);
@@ -96,7 +97,7 @@ export default function Tickets() {
               </tr>
             </thead>
             <tbody>
-              {tickets.map((t) => (
+              {pages.items.map((t) => (
                 <tr key={t.id} className="clickable" onClick={() => navigate(`/app/tickets/${t.id}`)}>
                   <td>
                     <Link to={`/app/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
@@ -113,6 +114,7 @@ export default function Tickets() {
               ))}
             </tbody>
           </table>
+          <div className="padded"><Pagination {...pages} /></div>
         </div>
       )}
     </>
