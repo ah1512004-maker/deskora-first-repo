@@ -12,6 +12,7 @@ Open the **`view`** folder and double-click **`index.html`**. The whole app open
 
 `view/index.html` always holds the latest work on that branch, so to review someone's work: switch to their branch (`git checkout their-branch` and `git pull`) and double-click `view/index.html`.
 
+- **Role dashboards:** double-click **`view/dashboards.html`** to pick the Super admin, Company admin, Support agent or Customer dashboard.
 - **Demo login:** `demo@deskora.app` / `demo1234`, or click **Try the live demo** on the home page.
 - **Demo card at signup:** `4242 4242 4242 4242`, any future date, any 3 digits. No real payment is made.
 
