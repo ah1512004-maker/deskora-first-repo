@@ -22,6 +22,14 @@ import ArticleEditor from './pages/app/ArticleEditor.jsx';
 import Settings from './pages/app/Settings.jsx';
 import Billing from './pages/app/Billing.jsx';
 
+import AdminLayout from './components/AdminLayout.jsx';
+import AdminDashboard from './pages/admin/AdminDashboard.jsx';
+import CompaniesManagement from './pages/admin/CompaniesManagement.jsx';
+import SubscriptionPlans from './pages/admin/SubscriptionPlans.jsx';
+import PlatformUsers from './pages/admin/PlatformUsers.jsx';
+import PaymentsRevenue from './pages/admin/PaymentsRevenue.jsx';
+import PlatformSettings from './pages/admin/PlatformSettings.jsx';
+
 import HelpCenter from './pages/portal/HelpCenter.jsx';
 import HelpArticle from './pages/portal/HelpArticle.jsx';
 
@@ -57,6 +65,17 @@ export default function App() {
           <Route path="settings" element={<Settings />} />
           <Route path="billing" element={<RequireRole roles={['owner', 'admin']}><Billing /></RequireRole>} />
           <Route path="*" element={<Navigate to="/app" replace />} />
+        </Route>
+
+        {/* Super Admin dashboard (UI only for now, no login check yet) */}
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="companies" element={<CompaniesManagement />} />
+          <Route path="plans" element={<SubscriptionPlans />} />
+          <Route path="users" element={<PlatformUsers />} />
+          <Route path="payments" element={<PaymentsRevenue />} />
+          <Route path="settings" element={<PlatformSettings />} />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
 
         <Route path="/help/:slug" element={<HelpCenter />} />

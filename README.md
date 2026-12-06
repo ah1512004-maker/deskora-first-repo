@@ -116,6 +116,21 @@ All the code is in the `src` folder. **To change a page, open its file below, ed
 | Billing | `/app/billing` | `src/pages/app/Billing.jsx` |
 | Side menu and top bar | all app pages | `src/components/AppLayout.jsx` |
 
+### Super Admin dashboard (manages the whole platform)
+
+UI only for now: sample data from `src/data/adminMock.js`, buttons don't do anything yet, and there is no login check.
+
+| Page | Address | File |
+|---|---|---|
+| Dashboard overview | `/admin` | `src/pages/admin/AdminDashboard.jsx` |
+| Companies management | `/admin/companies` | `src/pages/admin/CompaniesManagement.jsx` |
+| Subscription plans management | `/admin/plans` | `src/pages/admin/SubscriptionPlans.jsx` |
+| Platform users management | `/admin/users` | `src/pages/admin/PlatformUsers.jsx` |
+| Payments & revenue | `/admin/payments` | `src/pages/admin/PaymentsRevenue.jsx` |
+| Platform settings | `/admin/settings` | `src/pages/admin/PlatformSettings.jsx` |
+| Side menu and top bar | all admin pages | `src/components/AdminLayout.jsx` |
+| Admin-only styles | all admin pages | `src/pages/admin/admin.css` |
+
 ### Customer help center (public)
 
 | Page | Address | File |
