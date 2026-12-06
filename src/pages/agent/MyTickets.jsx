@@ -1,0 +1,83 @@
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Ticket } from 'lucide-react';
+import { listMyAssignedTickets } from '../../data/agentApi.js';
+import { useQuery, useDocumentTitle } from '../../lib/hooks.js';
+import { timeAgo } from '../../lib/format.js';
+import { PageHeader, Loading, ErrorState, StatusBadge, PriorityBadge, EmptyState } from '../../components/ui.jsx';
+import '../../components/roleUi.jsx';
+
+const STATUS_TABS = [
+  ['active', 'Open & pending'],
+  ['open', 'Open'],
+  ['pending', 'Pending'],
+  ['resolved', 'Resolved'],
+  ['closed', 'Closed'],
+  ['all', 'All'],
+];
+
+export default function MyTickets() {
+  useDocumentTitle('My assigned tickets');
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') ?? 'active';
+  const priority = params.get('priority') ?? 'all';
+  const { data, loading, error } = useQuery(() => listMyAssignedTickets({ status, priority }), [status, priority]);
+
+  const setFilter = (key, value, fallback) => {
+    const next = new URLSearchParams(params);
+    if (value === fallback) next.delete(key); else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+
+  return (
+    <>
+      <PageHeader title="My assigned tickets" subtitle="Tickets that are assigned to you." />
+      <div className="tabs" role="tablist" aria-label="Ticket status">
+        {STATUS_TABS.map(([value, label]) => (
+          <button key={value} role="tab" aria-selected={status === value} className={status === value ? 'active' : ''} onClick={() => setFilter('status', value, 'active')}>{label}</button>
+        ))}
+      </div>
+      <div className="filters">
+        <select aria-label="Priority" value={priority} onChange={(e) => setFilter('priority', e.target.value, 'all')}>
+          <option value="all">Any priority</option>
+          <option value="urgent">Urgent</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+
+      {loading && !data ? <Loading /> : error ? <ErrorState error={error} /> : data.length === 0 ? (
+        <div className="card"><EmptyState icon={Ticket} title="No tickets here">Nothing assigned to you matches these filters.</EmptyState></div>
+      ) : (
+        <div className="card flush">
+          <table className="table ticket-table">
+            <thead>
+              <tr>
+                <th scope="col">Subject</th>
+                <th scope="col">Customer</th>
+                <th scope="col">Priority</th>
+                <th scope="col">Status</th>
+                <th scope="col">Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((t) => (
+                <tr key={t.id} className="clickable" onClick={() => navigate(`/app/agent/tickets/${t.id}`)}>
+                  <td>
+                    <Link to={`/app/agent/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
+                    <span className="sub">#{t.number} · {t.category}</span>
+                  </td>
+                  <td data-label="Customer">{t.customer?.name}<span className="sub">{t.customer?.email}</span></td>
+                  <td data-label="Priority"><PriorityBadge priority={t.priority} /></td>
+                  <td data-label="Status"><StatusBadge status={t.status} /></td>
+                  <td data-label="Updated" className="nowrap">{timeAgo(t.updatedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

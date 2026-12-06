@@ -48,6 +48,7 @@ export default function Login() {
           </button>
         </div>
         <p className="auth-switch">New to Deskora? <Link to="/signup">Start a free trial</Link></p>
+        <p className="auth-switch">Exploring the demo? <Link to="/roles">Try all 4 roles</Link></p>
       </div>
     </section>
   );

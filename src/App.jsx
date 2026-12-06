@@ -25,6 +25,33 @@ import Billing from './pages/app/Billing.jsx';
 import HelpCenter from './pages/portal/HelpCenter.jsx';
 import HelpArticle from './pages/portal/HelpArticle.jsx';
 
+// Feature pages for the 4 roles (Super admin, Company admin, Support agent, Customer)
+import RoleLayout from './components/RoleLayout.jsx';
+import DemoRoles from './pages/DemoRoles.jsx';
+import PlatformCompanies from './pages/platform/Companies.jsx';
+import PlatformCompanyDetails from './pages/platform/CompanyDetails.jsx';
+import PlatformPlans from './pages/platform/Plans.jsx';
+import PlatformUsers from './pages/platform/PlatformUsers.jsx';
+import PlatformPayments from './pages/platform/Payments.jsx';
+import PlatformSettings from './pages/platform/PlatformSettings.jsx';
+import CompanyAllTickets from './pages/company/AllTickets.jsx';
+import CompanyTicketAssignment from './pages/company/TicketAssignment.jsx';
+import CompanyTeam from './pages/company/TeamManagement.jsx';
+import CompanyCustomers from './pages/company/CustomersManagement.jsx';
+import CompanyCustomerTickets from './pages/company/CustomerTickets.jsx';
+import CompanyRoles from './pages/company/RolesPermissions.jsx';
+import CompanyAnalytics from './pages/company/Analytics.jsx';
+import CompanySubscription from './pages/company/Subscription.jsx';
+import CompanySettings from './pages/company/CompanySettings.jsx';
+import AgentMyTickets from './pages/agent/MyTickets.jsx';
+import AgentTicket from './pages/agent/AgentTicket.jsx';
+import AgentPerformance from './pages/agent/Performance.jsx';
+import CustomerMyTickets from './pages/customer/CustomerTickets.jsx';
+import CustomerCreateTicket from './pages/customer/CreateTicket.jsx';
+import CustomerTicket from './pages/customer/CustomerTicket.jsx';
+
+const COMPANY_ADMIN = ['owner', 'admin'];
+
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
@@ -56,7 +83,48 @@ export default function App() {
           <Route path="knowledge/:id" element={<ArticleEditor />} />
           <Route path="settings" element={<Settings />} />
           <Route path="billing" element={<RequireRole roles={['owner', 'admin']}><Billing /></RequireRole>} />
+
+          {/* Company admin feature pages */}
+          <Route path="company/tickets" element={<RequireRole roles={COMPANY_ADMIN}><CompanyAllTickets /></RequireRole>} />
+          <Route path="company/assignment" element={<RequireRole roles={COMPANY_ADMIN}><CompanyTicketAssignment /></RequireRole>} />
+          <Route path="company/team" element={<RequireRole roles={COMPANY_ADMIN}><CompanyTeam /></RequireRole>} />
+          <Route path="company/customers" element={<RequireRole roles={COMPANY_ADMIN}><CompanyCustomers /></RequireRole>} />
+          <Route path="company/customers/:id" element={<RequireRole roles={COMPANY_ADMIN}><CompanyCustomerTickets /></RequireRole>} />
+          <Route path="company/roles" element={<RequireRole roles={COMPANY_ADMIN}><CompanyRoles /></RequireRole>} />
+          <Route path="company/analytics" element={<RequireRole roles={COMPANY_ADMIN}><CompanyAnalytics /></RequireRole>} />
+          <Route path="company/subscription" element={<RequireRole roles={COMPANY_ADMIN}><CompanySubscription /></RequireRole>} />
+          <Route path="company/settings" element={<RequireRole roles={COMPANY_ADMIN}><CompanySettings /></RequireRole>} />
+
+          {/* Support agent feature pages (admins can open a ticket here too) */}
+          <Route path="agent/tickets" element={<AgentMyTickets />} />
+          <Route path="agent/tickets/:id" element={<AgentTicket />} />
+          <Route path="agent/performance" element={<AgentPerformance />} />
+
           <Route path="*" element={<Navigate to="/app" replace />} />
+        </Route>
+
+        {/* Choose a demo role (Super admin, Company admin, Support agent, Customer) */}
+        <Route path="/roles" element={<DemoRoles />} />
+
+        {/* Super admin feature pages. The Overview page will be the index route. */}
+        <Route path="/platform" element={<RoleLayout area="platform" />}>
+          <Route index element={<Navigate to="/platform/companies" replace />} />
+          <Route path="companies" element={<PlatformCompanies />} />
+          <Route path="companies/:id" element={<PlatformCompanyDetails />} />
+          <Route path="plans" element={<PlatformPlans />} />
+          <Route path="users" element={<PlatformUsers />} />
+          <Route path="payments" element={<PlatformPayments />} />
+          <Route path="settings" element={<PlatformSettings />} />
+          <Route path="*" element={<Navigate to="/platform" replace />} />
+        </Route>
+
+        {/* Customer feature pages. The Overview page will be the index route. */}
+        <Route path="/portal" element={<RoleLayout area="customer" />}>
+          <Route index element={<Navigate to="/portal/tickets" replace />} />
+          <Route path="tickets" element={<CustomerMyTickets />} />
+          <Route path="tickets/new" element={<CustomerCreateTicket />} />
+          <Route path="tickets/:id" element={<CustomerTicket />} />
+          <Route path="*" element={<Navigate to="/portal" replace />} />
         </Route>
 
         <Route path="/help/:slug" element={<HelpCenter />} />

@@ -114,7 +114,7 @@ export default function Home() {
 
       <section className="cta-band">
         <h2>Give your customers a calmer kind of support.</h2>
-        <p>Try every feature free for {TRIAL_DAYS} days. Prices start at $15 per agent per month.</p>
+        <p>Try every feature free for {TRIAL_DAYS} days. Prices start at ₺499 per agent per month.</p>
         <div className="hero-actions center">
           <Link to="/signup" className="btn btn-primary btn-lg">Start free trial</Link>
           <Link to="/pricing" className="btn btn-ghost-light btn-lg">See pricing</Link>

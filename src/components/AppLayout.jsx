@@ -9,6 +9,7 @@ import { logout } from '../data/api.js';
 import { ThemeToggle } from '../lib/theme.jsx';
 import { getPlan, planAllows } from '../data/plans.js';
 import { ROLE_LABELS, formatDate } from '../lib/format.js';
+import { appRoleLinks } from './roleNav.js';
 
 function SubscriptionBanner({ company, role }) {
   const isOwner = role === 'owner';
@@ -56,6 +57,7 @@ export default function AppLayout() {
     { to: '/app/settings', label: 'Settings', icon: Settings },
     canManage && { to: '/app/billing', label: 'Billing', icon: CreditCard },
   ].filter(Boolean);
+  const roleNav = appRoleLinks(user.role);
 
   const onLogout = async () => {
     await logout();
@@ -81,6 +83,17 @@ export default function AppLayout() {
               {locked && <Lock size={14} className="nav-lock" aria-label="Upgrade needed" />}
             </NavLink>
           ))}
+          {roleNav && (
+            <>
+              <p className="rx-nav-heading">{roleNav.heading}</p>
+              {roleNav.links.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={to} end={end}>
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </>
+          )}
         </nav>
         <a className="side-help" href={`#/help/${company.slug}`} target="_blank" rel="noreferrer">
           <ExternalLink size={16} aria-hidden="true" /> Your help center
