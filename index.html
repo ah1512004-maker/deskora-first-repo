@@ -97,6 +97,66 @@
 
     .about li strong { display: block; color: var(--ink); margin-bottom: 0.35rem; }
 
+    .products { background: var(--white); }
+
+    .section-intro {
+      text-align: center;
+      color: var(--ink-soft);
+      max-width: 38rem;
+      margin: 0 auto 2.5rem;
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1.5rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .product-card {
+      background: var(--cream);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .product-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+
+    .product-visual {
+      height: 150px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #e9dccb, #d4b48f);
+    }
+
+    .product-visual.dark { background: linear-gradient(135deg, #2f4058, var(--ink)); }
+    .product-visual svg { width: 96px; height: 96px; }
+
+    .product-body { padding: 1.25rem 1.25rem 1.5rem; display: flex; flex-direction: column; flex: 1; }
+    .product-body h3 { font-size: 1.15rem; margin-bottom: 0.35rem; }
+    .product-body p { color: var(--ink-soft); font-size: 0.95rem; flex: 1; }
+
+    .product-body .price {
+      flex: 0;
+      margin-top: 1rem;
+      font-weight: 700;
+      color: var(--oak-dark);
+      font-size: 1.1rem;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--oak-dark);
+      margin-bottom: 0.4rem;
+    }
+
     @media (max-width: 768px) {
       section { padding: 3.5rem 6%; }
       .hero { padding: 4.5rem 6%; }
@@ -123,6 +183,61 @@
         <li><strong>Minimal and tidy</strong> Built-in cable management keeps the surface clear.</li>
         <li><strong>Made to last</strong> Solid wood tops and steel frames.</li>
       </ul>
+    </section>
+
+    <section id="products" class="products">
+      <h2>Our products</h2>
+      <p class="section-intro">Four pieces that work on their own or together, from a full standing desk to the small things that keep it tidy.</p>
+
+      <div class="product-grid">
+        <article class="product-card">
+          <div class="product-visual dark">
+            <svg viewBox="0 0 96 96" aria-hidden="true"><rect x="12" y="30" width="72" height="8" rx="2" fill="#c98b4e"/><rect x="22" y="38" width="6" height="40" fill="#f7f3ee"/><rect x="68" y="38" width="6" height="40" fill="#f7f3ee"/><rect x="16" y="76" width="18" height="4" rx="2" fill="#f7f3ee"/><rect x="62" y="76" width="18" height="4" rx="2" fill="#f7f3ee"/></svg>
+          </div>
+          <div class="product-body">
+            <span class="badge">Bestseller</span>
+            <h3>Deskora Lift Pro</h3>
+            <p>Electric standing desk with dual motors and four height presets, so you can switch between sitting and standing in seconds.</p>
+            <p class="price">$649</p>
+          </div>
+        </article>
+
+        <article class="product-card">
+          <div class="product-visual">
+            <svg viewBox="0 0 96 96" aria-hidden="true"><rect x="10" y="36" width="76" height="8" rx="2" fill="#1e2a3a"/><rect x="16" y="44" width="5" height="34" fill="#1e2a3a"/><rect x="75" y="44" width="5" height="34" fill="#1e2a3a"/><rect x="56" y="44" width="19" height="16" rx="2" fill="#a96d34"/></svg>
+          </div>
+          <div class="product-body">
+            <span class="badge">New</span>
+            <h3>Deskora Studio</h3>
+            <p>A solid oak desk with a hidden drawer and a cable channel along the back edge. Fixed height, built to last.</p>
+            <p class="price">$429</p>
+          </div>
+        </article>
+
+        <article class="product-card">
+          <div class="product-visual">
+            <svg viewBox="0 0 96 96" aria-hidden="true"><rect x="20" y="14" width="56" height="68" rx="3" fill="none" stroke="#1e2a3a" stroke-width="4"/><rect x="20" y="48" width="56" height="7" fill="#a96d34"/><rect x="30" y="24" width="14" height="14" rx="2" fill="#1e2a3a"/></svg>
+          </div>
+          <div class="product-body">
+            <span class="badge">Small spaces</span>
+            <h3>Deskora Nook</h3>
+            <p>A wall-mounted fold-down desk that turns a hallway or bedroom corner into a workspace and folds flat when you are done.</p>
+            <p class="price">$239</p>
+          </div>
+        </article>
+
+        <article class="product-card">
+          <div class="product-visual dark">
+            <svg viewBox="0 0 96 96" aria-hidden="true"><rect x="22" y="20" width="52" height="34" rx="3" fill="#f7f3ee"/><rect x="16" y="58" width="64" height="8" rx="2" fill="#c98b4e"/><rect x="20" y="66" width="5" height="10" fill="#c98b4e"/><rect x="71" y="66" width="5" height="10" fill="#c98b4e"/></svg>
+          </div>
+          <div class="product-body">
+            <span class="badge">Accessory</span>
+            <h3>Monitor Riser &amp; Cable Tray</h3>
+            <p>Lifts your screen to eye level and hides chargers and cables underneath, for a clear and calm desk surface.</p>
+            <p class="price">$79</p>
+          </div>
+        </article>
+      </div>
     </section>
   </main>
 </body>
