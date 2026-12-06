@@ -4,6 +4,8 @@ import { Menu, X } from 'lucide-react';
 import { Logo } from './ui.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { ThemeToggle } from '../lib/theme.jsx';
+import { dashboardPath } from '../data/roles.js';
+import { logout } from '../data/api.js';
 
 export default function MarketingLayout() {
   const { me } = useAuth();
@@ -23,14 +25,20 @@ export default function MarketingLayout() {
         </div>
         <nav id="site-nav" className={`site-nav${open ? ' open' : ''}`} aria-label="Main navigation">
           <Link to="/#features">Features</Link>
+          <Link to="/#how">How it works</Link>
           <NavLink to="/pricing">Pricing</NavLink>
-          <Link to="/help/acme">Demo help center</Link>
+          <Link to="/#about">About</Link>
+          <Link to="/#faq">FAQ</Link>
+          <Link to="/#contact">Contact</Link>
           {me ? (
-            <Link to="/app" className="btn btn-primary btn-sm">Open {me.company.name}</Link>
+            <>
+              <button type="button" className="nav-link-btn" onClick={() => logout()}>Log out</button>
+              <Link to={dashboardPath(me.user.role)} className="btn btn-primary btn-sm">Open dashboard</Link>
+            </>
           ) : (
             <>
               <NavLink to="/login">Log in</NavLink>
-              <Link to="/signup" className="btn btn-primary btn-sm">Start free trial</Link>
+              <Link to="/signup" className="btn btn-primary btn-sm">Get started</Link>
             </>
           )}
         </nav>
@@ -54,9 +62,16 @@ export default function MarketingLayout() {
               <Link to="/help/acme">Help center demo</Link>
             </div>
             <div>
+              <h4>Company</h4>
+              <Link to="/#about">About</Link>
+              <Link to="/#faq">FAQ</Link>
+              <Link to="/#contact">Contact</Link>
+            </div>
+            <div>
               <h4>Account</h4>
               <Link to="/login">Log in</Link>
               <Link to="/signup">Start free trial</Link>
+              <Link to="/register">Customer sign up</Link>
             </div>
           </div>
           <p className="copyright">© {new Date().getFullYear()} Deskora. A student project for Modern Software Development.</p>

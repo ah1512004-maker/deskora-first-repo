@@ -2,7 +2,7 @@
 // Everything goes through api.js, so this file can be swapped for a real
 // backend later without touching the pages.
 
-import { buildSeed } from './seed.js';
+import { buildSeed, upgradeSeed } from './seed.js';
 
 const DB_KEY = 'deskora_db_v2';
 const SESSION_KEY = 'deskora_session';
@@ -32,7 +32,11 @@ export function mutate(fn) {
 }
 
 export async function ensureDb() {
-  if (!readDb()) writeDb(await buildSeed());
+  const db = readDb();
+  if (!db) return writeDb(await buildSeed());
+  const before = JSON.stringify(db);
+  await upgradeSeed(db);
+  if (JSON.stringify(db) !== before) writeDb(db);
 }
 
 export async function resetDb() {

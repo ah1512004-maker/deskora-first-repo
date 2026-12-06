@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { signup } from '../../data/api.js';
 import { getPlan, periodTotal, formatMoney, TRIAL_DAYS, PLANS } from '../../data/plans.js';
 import { useAuth } from '../../lib/auth.jsx';
+import AlreadyLoggedIn from '../../components/AlreadyLoggedIn.jsx';
 import { useAction, useDocumentTitle } from '../../lib/hooks.js';
 import { formatDate } from '../../lib/format.js';
-import { Alert, Field } from '../../components/ui.jsx';
+import { Alert, Field, PasswordInput } from '../../components/ui.jsx';
+import { dashboardPath } from '../../data/roles.js';
 import PlanCards, { CycleToggle } from '../../components/PlanCards.jsx';
 
 const STEPS = ['Your account', 'Choose a plan', 'Payment'];
@@ -35,10 +37,10 @@ export default function Signup() {
   const [card, setCard] = useState({ number: '', exp: '', cvc: '', name: '' });
   const action = useAction(async () => {
     await signup({ ...form, card });
-    navigate('/app', { replace: true });
+    navigate('/app/company-admin', { replace: true });
   });
 
-  if (me && !action.busy) return <Navigate to="/app" replace />;
+  if (me && !action.busy) return <AlreadyLoggedIn me={me} what="register a company" />;
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
   const setC = (key, fmt = (v) => v) => (e) => setCard({ ...card, [key]: fmt(e.target.value) });
@@ -79,14 +81,17 @@ export default function Signup() {
               {(id) => <input id={id} type="email" autoComplete="email" value={form.email} onChange={set('email')} required />}
             </Field>
             <Field label="Password" hint="At least 8 characters.">
-              {(id) => <input id={id} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} required minLength={8} />}
+              {(id) => <PasswordInput id={id} autoComplete="new-password" value={form.password} onChange={set('password')} required minLength={8} />}
             </Field>
             <Field label="Company name" hint="This becomes the name of your help center.">
               {(id) => <input id={id} autoComplete="organization" value={form.companyName} onChange={set('companyName')} required />}
             </Field>
             <Alert>{stepError}</Alert>
             <button className="btn btn-primary btn-block">Continue</button>
-            <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>
+            <p className="auth-switch">
+              Already have an account? <Link to="/login">Log in</Link><br />
+              Looking for help from a company? <Link to="/register">Create a customer account</Link>
+            </p>
           </form>
         )}
 

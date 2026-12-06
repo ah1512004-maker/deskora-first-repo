@@ -3,11 +3,20 @@
 
 import { hashPassword } from './store.js';
 import { periodTotal } from './plans.js';
+import { ROLES, defaultPrefs } from './roles.js';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
 export const DEMO_LOGIN = { email: 'demo@deskora.app', password: 'demo1234' };
+
+/** One demo account per logical role. All use the same password. */
+export const DEMO_ACCOUNTS = [
+  { group: 'super-admin', label: 'Super Admin', name: 'Sara Haddad', email: 'super@deskora.app', password: 'demo1234' },
+  { group: 'company-admin', label: 'Company Admin', name: 'Maya Chen', email: 'demo@deskora.app', password: 'demo1234' },
+  { group: 'agent', label: 'Support Agent', name: 'Lena Fischer', email: 'lena@acmecloud.example', password: 'demo1234' },
+  { group: 'customer', label: 'Customer', name: 'Jordan Blake', email: 'jordan@northwind.example', password: 'demo1234' },
+];
 
 export async function buildSeed() {
   const now = Date.now();
@@ -176,7 +185,7 @@ export async function buildSeed() {
     date: new Date(now - monthsAgo * 30 * DAY + 18 * DAY).toISOString(),
   }));
 
-  return {
+  return upgradeSeed({
     companies: [company],
     users,
     customers,
@@ -184,5 +193,65 @@ export async function buildSeed() {
     messages,
     articles,
     invoices,
-  };
+  });
+}
+
+/**
+ * Adds collections and demo accounts that newer versions need, without
+ * deleting anything. Runs on every start, so data saved by older versions
+ * keeps working.
+ */
+export async function upgradeSeed(db) {
+  const now = Date.now();
+  const iso = (msAgo) => new Date(now - msAgo).toISOString();
+  const password = await hashPassword(DEMO_LOGIN.password);
+  db.meta ??= {};
+  db.notifications ??= [];
+  db.ratings ??= [];
+  db.passwordResets ??= [];
+  db.contactMessages ??= [];
+  db.users.forEach((u) => { u.prefs ??= defaultPrefs(); });
+
+  if (!db.users.some((u) => u.id === 'u_super')) {
+    db.users.push({
+      id: 'u_super', companyId: null, name: 'Sara Haddad', email: 'super@deskora.app', password,
+      role: ROLES.SUPER_ADMIN, status: 'active', color: '#4338ca', prefs: defaultPrefs(), createdAt: iso(90 * DAY),
+    });
+  }
+  const acme = db.companies.find((c) => c.id === 'co_acme');
+  const jordan = db.customers.find((c) => c.id === 'c_1');
+  if (acme && jordan && !db.users.some((u) => u.id === 'u_cust_jordan')) {
+    db.users.push({
+      id: 'u_cust_jordan', companyId: acme.id, customerId: jordan.id, name: jordan.name, email: jordan.email, password,
+      role: ROLES.CUSTOMER, status: 'active', color: '#0f766e', prefs: defaultPrefs(), createdAt: jordan.createdAt,
+    });
+  }
+
+  if (acme && !db.meta.ratingsSeeded) {
+    [['t_4', 5, 'Quick and clear answer, thanks!'], ['t_10', 4, 'Fixed after the update.'], ['t_13', 3, '']].forEach(([ticketId, score, comment], i) => {
+      const t = db.tickets.find((x) => x.id === ticketId);
+      if (!t) return;
+      db.ratings.push({ id: `r_${i + 1}`, companyId: acme.id, ticketId, customerId: t.customerId, agentId: t.assigneeId, score, comment, createdAt: iso((20 + i * 30) * HOUR) });
+    });
+    db.meta.ratingsSeeded = true;
+  }
+
+  if (!db.meta.notificationsSeeded) {
+    const n = (userId, companyId, type, title, body, link, hoursAgo, read = false) => db.notifications.push({
+      id: `n_seed_${db.notifications.length + 1}`, userId, companyId, type, title, body, link, read, createdAt: iso(hoursAgo * HOUR),
+    });
+    if (acme) {
+      n('u_maya', acme.id, 'new_ticket', 'New ticket #1007', 'Lucas Martin: Charged twice this month', '/app/tickets/t_7', 1);
+      n('u_maya', acme.id, 'ticket_rating', 'New rating: 5 ★', 'Priya Nair rated ticket #1004', '/app/tickets/t_4', 18);
+      n('u_maya', acme.id, 'subscription', 'Payment received', 'Your Growth plan was renewed.', '/app/billing', 300, true);
+      n('u_lena', acme.id, 'ticket_assigned', 'Ticket #1003 assigned to you', 'Export to CSV is missing the date column', '/app/tickets/t_3', 26);
+      n('u_lena', acme.id, 'ticket_reply', 'New reply on #1006', 'Fatima Zahra replied to "Request: dark mode"', '/app/tickets/t_6', 5);
+      n('u_cust_jordan', acme.id, 'ticket_status', 'Request #1009 was closed', 'Change the email on my account', '/app/customer', 120, true);
+      n('u_cust_jordan', acme.id, 'ticket_reply', 'Acme Cloud is working on #1001', 'Your request "Cannot log in after password reset" is being handled.', '/app/customer', 1);
+    }
+    n('u_super', null, 'platform', 'New company signed up', 'Acme Cloud started on the Growth plan.', '/app/super-admin', 1300, true);
+    n('u_super', null, 'platform', 'Welcome to the platform console', 'Platform tools are coming soon.', '/app/super-admin', 2);
+    db.meta.notificationsSeeded = true;
+  }
+  return db;
 }
