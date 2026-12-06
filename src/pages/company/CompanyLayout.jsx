@@ -1,5 +1,5 @@
 import { LayoutDashboard, Inbox, UserCog, Users, ChartColumn, Settings } from 'lucide-react';
-import RoleLayout from '../../components/RoleLayout.jsx';
+import RoleLayout from '../../components/DashboardRoleLayout.jsx';
 import { COMPANY, COMPANY_ADMIN } from '../../data/roleMock.js';
 
 // Side menu for the Company Admin dashboard (/company):

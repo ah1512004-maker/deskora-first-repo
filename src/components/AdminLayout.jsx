@@ -1,5 +1,5 @@
 import { LayoutDashboard, Building2, Layers, Users, Wallet, Settings } from 'lucide-react';
-import RoleLayout from './RoleLayout.jsx';
+import RoleLayout from './DashboardRoleLayout.jsx';
 import { ADMIN_USER } from '../data/adminMock.js';
 
 // Side menu for the Super Admin dashboard (/admin).

@@ -1,4 +1,4 @@
-// Subscription plans. Prices are per agent seat, per month.
+// Subscription plans. Prices are in Turkish lira (TL, ₺) per agent seat, per month.
 // Annual billing gives 20% off and is charged once a year.
 
 export const ANNUAL_DISCOUNT = 0.2;
@@ -8,7 +8,7 @@ export const PLANS = [
   {
     id: 'starter',
     name: 'Starter',
-    price: 15,
+    price: 499,
     tagline: 'For small teams answering their first customers.',
     maxAgents: 3,
     features: { knowledgeBase: false, reports: false },
@@ -22,7 +22,7 @@ export const PLANS = [
   {
     id: 'growth',
     name: 'Growth',
-    price: 39,
+    price: 1299,
     tagline: 'For growing teams that want customers to help themselves.',
     maxAgents: 25,
     popular: true,
@@ -37,7 +37,7 @@ export const PLANS = [
   {
     id: 'business',
     name: 'Business',
-    price: 79,
+    price: 2599,
     tagline: 'For support organizations running at scale.',
     maxAgents: Infinity,
     features: { knowledgeBase: true, reports: true },
@@ -71,5 +71,5 @@ export function planAllows(planId, feature) {
 }
 
 export function formatMoney(amount) {
-  return amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+  return amount.toLocaleString('en-US', { style: 'currency', currency: 'TRY', currencyDisplay: 'narrowSymbol', minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 });
 }

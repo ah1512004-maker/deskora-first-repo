@@ -1,0 +1,134 @@
+/* Styles for the 4 role areas (Super admin, Company admin, Support agent, Customer).
+   Kept in its own file so it does not clash with src/styles.css.
+   All classes start with "rx-" and only use the color tokens from styles.css,
+   so light and dark mode both work. */
+
+/* The side menu has more links now, so let it scroll on short screens. */
+.sidebar { overflow-y: auto; }
+
+/* Side menu section label */
+.rx-nav-heading { margin: 1rem 0 0.3rem; padding: 0 0.75rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.45); }
+
+/* Badges with a tone */
+.rx-tone-good { background: var(--good-bg); color: var(--good); }
+.rx-tone-warn { background: var(--warn-bg); color: var(--warn); }
+.rx-tone-critical { background: var(--critical-bg); color: var(--critical); }
+.rx-tone-info { background: var(--info-bg); color: var(--info); }
+.rx-tone-neutral { background: var(--neutral-bg); color: var(--ink-soft); }
+.rx-tone-accent { background: var(--accent-soft); color: var(--accent); }
+
+/* Unassigned tickets stand out */
+.rx-unassigned { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.55rem; border: 1px dashed var(--critical); border-radius: 999px; color: var(--critical); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.table tr.rx-row-unassigned td:first-child { box-shadow: inset 3px 0 0 var(--critical); }
+
+/* Form errors */
+.rx-field-error { color: var(--critical); font-size: 0.83rem; margin-top: 0.3rem; }
+.field input[aria-invalid="true"], .field select[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--critical); }
+.rx-required { color: var(--critical); margin-left: 0.15rem; }
+
+/* Stat tiles in an auto grid */
+.rx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.rx-stats .stat-value { font-size: 1.5rem; }
+.rx-stat-note { grid-column: 2; font-size: 0.8rem; color: var(--ink-faint); }
+
+/* Layout helpers */
+.rx-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; margin-bottom: 1.25rem; }
+.rx-grid-wide { grid-template-columns: 2fr 1fr; }
+.rx-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; align-items: start; }
+.rx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.rx-gap { margin-bottom: 1.25rem; }
+.rx-kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.55rem 1.2rem; font-size: 0.93rem; }
+.rx-kv dt { color: var(--ink-soft); }
+.rx-kv dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Horizontal bars (charts that read well on phones) */
+.rx-bars { display: grid; gap: 0.55rem; }
+.rx-bar-row { display: grid; grid-template-columns: minmax(90px, 160px) 1fr auto; align-items: center; gap: 0.75rem; font-size: 0.9rem; }
+.rx-bar-track { height: 10px; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
+.rx-bar-fill { height: 100%; background: var(--chart-bar); border-radius: 999px; min-width: 2px; }
+.rx-bar-value { font-variant-numeric: tabular-nums; color: var(--ink-soft); min-width: 3.5rem; text-align: right; }
+
+/* Seats meter */
+.rx-meter { height: 10px; background: var(--line-soft); border-radius: 999px; overflow: hidden; margin: 0.5rem 0 0.35rem; }
+.rx-meter span { display: block; height: 100%; background: var(--accent-btn); border-radius: 999px; }
+.rx-meter.full span { background: var(--critical); }
+
+/* Plan cards (Super admin) */
+.rx-plan-card { display: grid; gap: 0.6rem; align-content: start; }
+.rx-plan-card h3 { font-size: 1.1rem; }
+.rx-price { font-size: 1.6rem; font-weight: 700; }
+.rx-price span { font-size: 0.9rem; font-weight: 500; color: var(--ink-soft); }
+.rx-plan-card ul { list-style: none; display: grid; gap: 0.3rem; font-size: 0.9rem; color: var(--ink-soft); }
+.rx-plan-card li::before { content: "✓ "; color: var(--good); font-weight: 700; }
+
+/* Checklists (features, permissions) */
+.rx-checks { display: grid; gap: 0.45rem; }
+.rx-check { display: flex; align-items: center; gap: 0.55rem; font-size: 0.93rem; cursor: pointer; }
+.rx-check input { width: 17px; height: 17px; accent-color: var(--accent-btn); }
+.rx-check.locked { cursor: not-allowed; color: var(--ink-faint); }
+.rx-perm-table td, .rx-perm-table th { text-align: center; }
+.rx-perm-table td:first-child, .rx-perm-table th:first-child { text-align: left; }
+.rx-perm-table input { width: 18px; height: 18px; accent-color: var(--accent-btn); }
+
+/* Segmented buttons for status and priority */
+.rx-segment { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rx-segment button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.75rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+.rx-segment button:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); }
+.rx-segment button[aria-pressed="true"] { border-color: currentColor; }
+.rx-segment button:disabled { cursor: default; }
+.rx-seg-open[aria-pressed="true"] { background: var(--info-bg); color: var(--info); }
+.rx-seg-pending[aria-pressed="true"] { background: var(--warn-bg); color: var(--warn); }
+.rx-seg-resolved[aria-pressed="true"] { background: var(--good-bg); color: var(--good); }
+.rx-seg-closed[aria-pressed="true"] { background: var(--neutral-bg); color: var(--ink); }
+.rx-seg-low[aria-pressed="true"] { background: var(--neutral-bg); color: var(--ink); }
+.rx-seg-medium[aria-pressed="true"] { background: var(--info-bg); color: var(--info); }
+.rx-seg-high[aria-pressed="true"] { background: var(--warn-bg); color: var(--warn); }
+.rx-seg-urgent[aria-pressed="true"] { background: var(--critical-bg); color: var(--critical); }
+
+/* Conversation */
+.rx-thread { display: grid; gap: 1rem; margin-bottom: 1.25rem; }
+.rx-thread .message.from-team .message-body { border-left: 3px solid var(--accent-btn); }
+/* Internal notes: yellow, dashed, with a lock label. Never shown to customers. */
+.rx-thread .message.internal .message-body { background: var(--note-bg, #fff7dc); border: 1px dashed var(--warn); border-left: 3px solid var(--warn); box-shadow: none; }
+.rx-thread .message.internal .avatar { opacity: 0.75; }
+.rx-note-label { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--warn); background: var(--warn-bg); padding: 0.1rem 0.5rem; border-radius: 999px; }
+.rx-composer-note { background: var(--note-bg, #fff7dc); border-top-color: var(--warn); }
+.rx-desc { white-space: pre-line; overflow-wrap: anywhere; padding: 0.9rem 1rem; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); }
+
+/* Attachments (demo only) */
+.rx-files { display: flex; flex-wrap: wrap; gap: 0.45rem; list-style: none; }
+.rx-file { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.4rem 0.3rem 0.6rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.84rem; max-width: 100%; }
+.rx-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.rx-file-size { color: var(--ink-faint); white-space: nowrap; }
+.rx-file button { border: none; background: none; cursor: pointer; color: var(--ink-faint); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+.rx-file button:hover { background: var(--line-soft); color: var(--critical); }
+.rx-picker { display: grid; gap: 0.5rem; }
+.rx-picker-btn { position: relative; overflow: hidden; display: inline-flex; width: fit-content; }
+.rx-picker-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.message .rx-files { margin-top: 0.6rem; }
+
+/* Stars */
+.rx-stars { display: inline-flex; gap: 0.1rem; color: #e0a100; }
+.rx-stars .off { color: var(--line); }
+.rx-star-input { display: flex; gap: 0.25rem; border: none; }
+.rx-star-input label { cursor: pointer; color: var(--line); padding: 0.15rem; border-radius: 6px; }
+.rx-star-input label.on { color: #e0a100; }
+.rx-star-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rx-star-input input:focus-visible + svg { outline: 3px solid rgba(124, 58, 237, 0.55); outline-offset: 2px; border-radius: 4px; }
+
+/* Success box (e.g. new ticket number) */
+.rx-success { text-align: center; display: grid; gap: 0.8rem; justify-items: center; padding: 2rem 1.4rem; }
+.rx-success .rx-big-number { font-size: 2rem; font-weight: 700; color: var(--accent); }
+
+/* Demo role picker */
+.rx-roles { min-height: 100vh; background: var(--bg); padding: 3rem 16px; }
+.rx-roles-inner { max-width: 980px; margin: 0 auto; display: grid; gap: 1.5rem; }
+.rx-role-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+.rx-role-card { display: grid; gap: 0.6rem; align-content: start; text-align: left; border: 1px solid var(--line); cursor: pointer; font: inherit; color: var(--ink); }
+.rx-role-card:hover { border-color: var(--accent); }
+.rx-role-card h2 { font-size: 1.15rem; }
+
+@media (max-width: 900px) {
+  .rx-grid-2, .rx-grid-wide, .rx-grid-3, .rx-role-grid { grid-template-columns: 1fr; }
+  .rx-bar-row { grid-template-columns: minmax(70px, 110px) 1fr auto; }
+}

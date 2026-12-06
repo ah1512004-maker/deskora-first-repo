@@ -90,7 +90,7 @@ export async function buildSeed() {
       ['a', 'Great idea, Fatima. I have added your vote to the request. We will update you when it ships.', 'u_lena'],
     ]],
     ['Charged twice this month', 6, 'open', 'urgent', null, 'email', 1, ['billing'], [
-      ['c', 'I see two charges of $117 on my card statement for this month. Please refund one.'],
+      ['c', 'I see two charges of ₺3,897 on my card statement for this month. Please refund one.'],
     ]],
     ['Webhook deliveries failing with 500', 7, 'open', 'high', 'u_maya', 'email', 20, ['api', 'bug'], [
       ['c', 'Since yesterday, every webhook to our endpoint returns 500 in your delivery log.'],

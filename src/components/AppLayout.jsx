@@ -11,6 +11,7 @@ import { useAuth, useLogout } from '../lib/auth.jsx';
 import { ThemeToggle } from '../lib/theme.jsx';
 import { getPlan, planAllows } from '../data/plans.js';
 import { ROLE_LABELS, formatDate } from '../lib/format.js';
+import { appRoleLinks } from './roleNav.js';
 
 function SubscriptionBanner({ company, role }) {
   const isOwner = role === 'owner';
@@ -78,6 +79,7 @@ export default function AppLayout() {
   const home = dashboardPath(user.role);
 
   const onLogout = useLogout();
+  const roleNav = appRoleLinks(user.role);
 
   return (
     <div className="app-shell">
@@ -98,6 +100,17 @@ export default function AppLayout() {
               {locked && <Lock size={14} className="nav-lock" aria-label="Upgrade needed" />}
             </NavLink>
           ))}
+          {roleNav && (
+            <>
+              <p className="rx-nav-heading">{roleNav.heading}</p>
+              {roleNav.links.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={to} end={end}>
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </>
+          )}
         </nav>
         {company && (
           <a className="side-help" href={`#/help/${company.slug}`} target="_blank" rel="noreferrer">

@@ -77,6 +77,7 @@ export default function Login() {
           New company? <Link to="/signup">Start a free trial</Link><br />
           Customer of a company on Deskora? <Link to="/register">Create a customer account</Link>
         </p>
+        <p className="auth-switch">Exploring the demo? <Link to="/roles">Try all 4 roles</Link></p>
       </div>
     </section>
   );
