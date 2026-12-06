@@ -82,7 +82,7 @@ export default function AppLayout() {
             </NavLink>
           ))}
         </nav>
-        <a className="side-help" href={`/help/${company.slug}`} target="_blank" rel="noreferrer">
+        <a className="side-help" href={`#/help/${company.slug}`} target="_blank" rel="noreferrer">
           <ExternalLink size={16} aria-hidden="true" /> Your help center
         </a>
         <div className="sidebar-user">

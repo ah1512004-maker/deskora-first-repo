@@ -58,7 +58,7 @@ function CompanyCard({ company, canEdit }) {
       <h2 className="card-title">Workspace and help center</h2>
       <fieldset disabled={!canEdit} className="plain">
         <Field label="Company name">{(id) => <input id={id} value={form.name} onChange={set('name')} required />}</Field>
-        <Field label="Help center address" hint={`Your customers visit ${window.location.origin}/help/${form.slug || '…'}`}>
+        <Field label="Help center address" hint={`Your customers visit ${window.location.href.split('#')[0]}#/help/${form.slug || '…'}`}>
           {(id) => (
             <div className="input-prefix">
               <span>/help/</span>
@@ -75,7 +75,7 @@ function CompanyCard({ company, canEdit }) {
       <Alert>{action.error}</Alert>
       <Saved show={saved} />
       <div className="form-row-end">
-        <a href={`/help/${company.slug}`} target="_blank" rel="noreferrer" className="btn btn-text push-left"><ExternalLink size={16} aria-hidden="true" /> Open help center</a>
+        <a href={`#/help/${company.slug}`} target="_blank" rel="noreferrer" className="btn btn-text push-left"><ExternalLink size={16} aria-hidden="true" /> Open help center</a>
         {canEdit && <button className="btn btn-primary" disabled={action.busy}>Save workspace</button>}
       </div>
     </form>

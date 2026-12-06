@@ -17,7 +17,7 @@ function InviteModal({ onClose }) {
   const action = useAction(async () => setResult(await inviteMember(form)));
 
   if (result) {
-    const text = `Log in at ${window.location.origin}/login\nEmail: ${result.member.email}\nTemporary password: ${result.tempPassword}`;
+    const text = `Log in at ${window.location.href.split('#')[0]}#/login\nEmail: ${result.member.email}\nTemporary password: ${result.tempPassword}`;
     return (
       <Modal title="Member added" onClose={onClose} footer={<button className="btn btn-primary" onClick={onClose}>Done</button>}>
         <p>{result.member.name} can now log in. Share these details with them. The password is only shown once.</p>

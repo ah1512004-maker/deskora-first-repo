@@ -39,7 +39,7 @@ export default function KnowledgeBase() {
         subtitle={data ? `${published} published · ${data.length - published} drafts` : ''}
         actions={(
           <>
-            <a href={`/help/${me.company.slug}`} target="_blank" rel="noreferrer" className="btn btn-outline"><ExternalLink size={16} aria-hidden="true" /> View help center</a>
+            <a href={`#/help/${me.company.slug}`} target="_blank" rel="noreferrer" className="btn btn-outline"><ExternalLink size={16} aria-hidden="true" /> View help center</a>
             <Link to="/app/knowledge/new" className="btn btn-primary"><Plus size={18} aria-hidden="true" /> New article</Link>
           </>
         )}
