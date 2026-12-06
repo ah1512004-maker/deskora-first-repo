@@ -19,6 +19,8 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+
     body {
       font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
       color: var(--ink);
@@ -27,7 +29,14 @@
     }
 
     header {
-      padding: 1.25rem 5%;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.1rem 5%;
       background: var(--white);
       border-bottom: 1px solid rgba(30, 42, 58, 0.08);
     }
@@ -37,7 +46,53 @@
       font-weight: 700;
       letter-spacing: 0.02em;
       color: var(--ink);
+      text-decoration: none;
     }
+
+    nav ul {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 1.75rem;
+    }
+
+    nav a {
+      color: var(--ink-soft);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    nav a:hover { color: var(--oak-dark); }
+
+    .btn {
+      display: inline-block;
+      padding: 0.8rem 1.6rem;
+      border-radius: 999px;
+      white-space: nowrap;
+      background: var(--oak);
+      color: var(--white);
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .btn:hover { background: var(--oak-dark); transform: translateY(-2px); }
+    nav .btn { padding: 0.55rem 1.2rem; color: var(--white); }
+    nav .btn:hover { color: var(--white); }
+
+    .contact {
+      text-align: center;
+      background: var(--ink);
+      color: var(--white);
+    }
+
+    .contact p {
+      max-width: 34rem;
+      margin: 0 auto 2rem;
+      opacity: 0.85;
+    }
+
+    .contact .btn { font-size: 1.05rem; padding: 1rem 2.2rem; }
 
     .logo::first-letter { color: var(--oak); }
 
@@ -161,12 +216,22 @@
       section { padding: 3.5rem 6%; }
       .hero { padding: 4.5rem 6%; }
       .about ul { grid-template-columns: 1fr; }
+      header { padding: 0.9rem 5%; }
+      nav ul { gap: 0.9rem; font-size: 0.9rem; }
+      nav .btn { padding: 0.45rem 0.9rem; }
     }
   </style>
 </head>
 <body>
   <header>
-    <p class="logo">Deskora</p>
+    <a href="#hero" class="logo">Deskora</a>
+    <nav aria-label="Main navigation">
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#products">Products</a></li>
+        <li><a href="#contact" class="btn">Contact us</a></li>
+      </ul>
+    </nav>
   </header>
 
   <main>
@@ -238,6 +303,12 @@
           </div>
         </article>
       </div>
+    </section>
+
+    <section id="contact" class="contact">
+      <h2>Let's design your workspace</h2>
+      <p>Not sure which desk fits your room? Send us a message with your space and how you work, and we'll suggest a setup.</p>
+      <a href="mailto:hello@deskora.example?subject=Workspace%20question" id="contact-btn" class="btn">Contact Deskora</a>
     </section>
   </main>
 </body>
