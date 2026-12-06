@@ -1,33 +1,40 @@
-# deskora-first-repo
+# Deskora
 
-A small, responsive landing page for **Deskora**, a fictional brand of ergonomic desks and workspace accessories. Built with plain HTML, CSS and a few lines of JavaScript for Week 2 · Task 1 ("Your First Repo") of Modern Software Development.
+Deskora is a SaaS help desk. Companies sign up, choose a paid plan, and use it to answer customer support tickets with their team.
 
-## What's on the page
+This is a frontend prototype for the Modern Software Development course. It is built with **React + Vite**. There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only.
 
-- Hero section with the Deskora tagline
-- "Why Deskora?" feature cards
-- Product showcase with four products
-- Sticky navigation bar with a contact button
-- Contact section and footer
-- Collapsible menu on phones (below 640 px)
+## Features
 
-There are no frameworks, build tools or dependencies. Everything is in `index.html`.
+- Landing page, pricing (Starter, Growth, Business), login and a 3-step signup with a 14-day trial
+- Dashboard with ticket statistics, a 7-day chart and recent activity
+- Tickets: search, filters, create, status, priority, assignee, tags
+- Ticket details: conversation history, replies and internal notes
+- Customers, team members with roles and seat limits, knowledge base
+- Settings and billing (change plan, card, invoices, cancel)
+- A public help center for each company, for example `/help/acme`
+- Dark and light mode, responsive layout
 
-## How to open the website
+## How to run
 
-**Option 1: download or clone**
+You need [Node.js](https://nodejs.org) 18 or newer.
 
 ```bash
 git clone https://github.com/ah1512004-maker/deskora-first-repo.git
 cd deskora-first-repo
+npm install
+npm run dev
 ```
 
-Then double-click `index.html`, or open it in any web browser (Chrome, Edge, Firefox, Safari).
+Then open http://localhost:5173.
 
-**Option 2: without Git**
+**Demo login:** `demo@deskora.app` / `demo1234`, or click **Try the live demo** on the home page.
+**Demo card at signup:** `4242 4242 4242 4242` with any future expiry date. No real payment is made.
 
-On GitHub, click the green **Code** button → **Download ZIP**, unzip it, and open `index.html` in your browser.
+## Project structure
 
-## Git history
-
-The page was built one change at a time, with one commit per working step. The history also includes one intentionally broken commit (the contact button was hidden) and the `git revert` commit that undid it.
+- `src/data/api.js` – all data functions. Replace these with real API calls when a backend is added.
+- `src/data/seed.js` – demo company, tickets and customers
+- `src/pages/` – marketing, app and help center pages
+- `src/components/` – layouts and shared UI
+- `src/styles.css` – all styles, including the light and dark themes

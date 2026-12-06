@@ -1,0 +1,67 @@
+import { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { RequireAuth, RequireRole } from './lib/auth.jsx';
+
+import MarketingLayout from './components/MarketingLayout.jsx';
+import AppLayout from './components/AppLayout.jsx';
+
+import Home from './pages/marketing/Home.jsx';
+import Pricing from './pages/marketing/Pricing.jsx';
+import Login from './pages/marketing/Login.jsx';
+import Signup from './pages/marketing/Signup.jsx';
+import NotFound from './pages/marketing/NotFound.jsx';
+
+import Dashboard from './pages/app/Dashboard.jsx';
+import Tickets from './pages/app/Tickets.jsx';
+import TicketDetail from './pages/app/TicketDetail.jsx';
+import NewTicket from './pages/app/NewTicket.jsx';
+import Customers from './pages/app/Customers.jsx';
+import Team from './pages/app/Team.jsx';
+import KnowledgeBase from './pages/app/KnowledgeBase.jsx';
+import ArticleEditor from './pages/app/ArticleEditor.jsx';
+import Settings from './pages/app/Settings.jsx';
+import Billing from './pages/app/Billing.jsx';
+
+import HelpCenter from './pages/portal/HelpCenter.jsx';
+import HelpArticle from './pages/portal/HelpArticle.jsx';
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+export default function App() {
+  return (
+    <>
+      <ScrollToTop />
+      <Routes>
+        <Route element={<MarketingLayout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/pricing" element={<Pricing />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+
+        <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
+          <Route index element={<Dashboard />} />
+          <Route path="tickets" element={<Tickets />} />
+          <Route path="tickets/new" element={<NewTicket />} />
+          <Route path="tickets/:id" element={<TicketDetail />} />
+          <Route path="customers" element={<Customers />} />
+          <Route path="team" element={<Team />} />
+          <Route path="knowledge" element={<KnowledgeBase />} />
+          <Route path="knowledge/new" element={<ArticleEditor />} />
+          <Route path="knowledge/:id" element={<ArticleEditor />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="billing" element={<RequireRole roles={['owner', 'admin']}><Billing /></RequireRole>} />
+          <Route path="*" element={<Navigate to="/app" replace />} />
+        </Route>
+
+        <Route path="/help/:slug" element={<HelpCenter />} />
+        <Route path="/help/:slug/articles/:articleId" element={<HelpArticle />} />
+      </Routes>
+    </>
+  );
+}
