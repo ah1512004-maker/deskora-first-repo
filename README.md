@@ -128,8 +128,26 @@ UI only for now: sample data from `src/data/adminMock.js`, buttons don't do anyt
 | Platform users management | `/admin/users` | `src/pages/admin/PlatformUsers.jsx` |
 | Payments & revenue | `/admin/payments` | `src/pages/admin/PaymentsRevenue.jsx` |
 | Platform settings | `/admin/settings` | `src/pages/admin/PlatformSettings.jsx` |
-| Side menu and top bar | all admin pages | `src/components/AdminLayout.jsx` |
-| Admin-only styles | all admin pages | `src/pages/admin/admin.css` |
+| Side menu | all admin pages | `src/components/AdminLayout.jsx` |
+
+### Role dashboards (Company Admin, Support Agent, Customer)
+
+UI only, like the Super Admin dashboard: sample data from `src/data/roleMock.js`. Only the overview pages are built. The other side-menu links open a "coming soon" page. A **View as** bar at the top of every dashboard switches between the four roles.
+
+| Dashboard | Who it is for | Address | File |
+|---|---|---|---|
+| Company Admin | The company owner who uses Deskora for customer support | `/company` | `src/pages/company/CompanyDashboard.jsx` |
+| Support Agent | The employee who answers customers | `/agent` | `src/pages/agent/AgentDashboard.jsx` |
+| Customer | The customer who has a problem | `/customer` | `src/pages/customer/CustomerDashboard.jsx` |
+
+Shared by all four dashboards:
+
+| File | What it does |
+|---|---|
+| `src/components/RoleLayout.jsx` | Side menu, top bar and **View as** bar |
+| `src/components/DashboardUi.jsx` | Number cards, ring chart, progress bars, status pills |
+| `src/styles/dashboards.css` | Dashboard-only styles (kept apart from `styles.css`) |
+| `src/pages/shared/ComingSoon.jsx` | Placeholder for pages that aren't built yet |
 
 ### Customer help center (public)
 

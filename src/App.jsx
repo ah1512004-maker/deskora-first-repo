@@ -30,6 +30,13 @@ import PlatformUsers from './pages/admin/PlatformUsers.jsx';
 import PaymentsRevenue from './pages/admin/PaymentsRevenue.jsx';
 import PlatformSettings from './pages/admin/PlatformSettings.jsx';
 
+import CompanyLayout, { COMPANY_LINKS } from './pages/company/CompanyLayout.jsx';
+import CompanyDashboard from './pages/company/CompanyDashboard.jsx';
+import AgentLayout, { AGENT_LINKS } from './pages/agent/AgentLayout.jsx';
+import AgentDashboard from './pages/agent/AgentDashboard.jsx';
+import CustomerDashboard from './pages/customer/CustomerDashboard.jsx';
+import ComingSoon from './pages/shared/ComingSoon.jsx';
+
 import HelpCenter from './pages/portal/HelpCenter.jsx';
 import HelpArticle from './pages/portal/HelpArticle.jsx';
 
@@ -77,6 +84,23 @@ export default function App() {
           <Route path="settings" element={<PlatformSettings />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
+
+        {/* Company Admin, Support Agent and Customer dashboards (UI only, overview pages built so far) */}
+        <Route path="/company" element={<CompanyLayout />}>
+          <Route index element={<CompanyDashboard />} />
+          {COMPANY_LINKS.slice(1).map((l) => (
+            <Route key={l.to} path={l.to.split('/').pop()} element={<ComingSoon title={l.title} back="/company" />} />
+          ))}
+          <Route path="*" element={<Navigate to="/company" replace />} />
+        </Route>
+        <Route path="/agent" element={<AgentLayout />}>
+          <Route index element={<AgentDashboard />} />
+          {AGENT_LINKS.slice(1).map((l) => (
+            <Route key={l.to} path={l.to.split('/').pop()} element={<ComingSoon title={l.title} back="/agent" />} />
+          ))}
+          <Route path="*" element={<Navigate to="/agent" replace />} />
+        </Route>
+        <Route path="/customer" element={<CustomerDashboard />} />
 
         <Route path="/help/:slug" element={<HelpCenter />} />
         <Route path="/help/:slug/articles/:articleId" element={<HelpArticle />} />

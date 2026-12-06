@@ -2,7 +2,7 @@ import { Plus, Search, Eye, Pencil, Ban } from 'lucide-react';
 import { PageHeader } from '../../components/ui.jsx';
 import { useDocumentTitle } from '../../lib/hooks.js';
 import { COMPANIES } from '../../data/adminMock.js';
-import { StatusPill, money, date } from './AdminUi.jsx';
+import { StatusPill, money, date } from '../../components/DashboardUi.jsx';
 
 export default function CompaniesManagement() {
   useDocumentTitle('Companies');

@@ -3,7 +3,7 @@ import { PageHeader } from '../../components/ui.jsx';
 import BarChart from '../../components/BarChart.jsx';
 import { useDocumentTitle } from '../../lib/hooks.js';
 import { OVERVIEW, REVENUE_BY_MONTH, PAYMENTS } from '../../data/adminMock.js';
-import { AdminStat, StatusPill, money, date } from './AdminUi.jsx';
+import { AdminStat, StatusPill, money, date } from '../../components/DashboardUi.jsx';
 
 export default function PaymentsRevenue() {
   useDocumentTitle('Payments & revenue');

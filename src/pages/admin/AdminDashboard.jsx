@@ -4,7 +4,7 @@ import { PageHeader } from '../../components/ui.jsx';
 import BarChart from '../../components/BarChart.jsx';
 import { useDocumentTitle } from '../../lib/hooks.js';
 import { OVERVIEW, REVENUE_BY_MONTH, PLAN_SPLIT, PLATFORM_STATS, COMPANIES } from '../../data/adminMock.js';
-import { AdminStat, StatusPill, money, number, date } from './AdminUi.jsx';
+import { AdminStat, StatusPill, money, number, date } from '../../components/DashboardUi.jsx';
 
 export default function AdminDashboard() {
   useDocumentTitle('Super admin');

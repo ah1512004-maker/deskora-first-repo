@@ -2,7 +2,7 @@ import { UserPlus, Search, Pencil, Ban } from 'lucide-react';
 import { PageHeader, Avatar } from '../../components/ui.jsx';
 import { useDocumentTitle } from '../../lib/hooks.js';
 import { PLATFORM_USERS } from '../../data/adminMock.js';
-import { StatusPill } from './AdminUi.jsx';
+import { StatusPill } from '../../components/DashboardUi.jsx';
 
 export default function PlatformUsers() {
   useDocumentTitle('Platform users');
