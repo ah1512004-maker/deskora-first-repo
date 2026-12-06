@@ -8,6 +8,8 @@ import {
   seatsUsed, publicUser, byNewest, LANGUAGES,
 } from './roleData.js';
 import { TRIAL_DAYS } from './plans.js';
+import { notifyEvents } from './api.js';
+import { ROLES } from './roles.js';
 
 const DAY = 86_400_000;
 
@@ -18,7 +20,8 @@ export const COMPANY_ADMIN_ROLES = { owner: 'Company owner', admin: 'Company adm
 export async function getPlatformMe() {
   ensureRoleData();
   const db = readDb();
-  return db?.platformStaff?.find((s) => s.id === getSessionUserId() && s.status === 'active') ?? null;
+  const user = db?.users.find((u) => u.id === getSessionUserId() && u.status === 'active' && u.role === ROLES.SUPER_ADMIN);
+  return user ? db.platformStaff?.find((s) => s.id === user.id && s.status === 'active') ?? null : null;
 }
 
 /* ───────────────────────── Companies ───────────────────────── */
@@ -104,6 +107,7 @@ export async function setCompanySuspended(id, suspended) {
     const c = d.companies.find((x) => x.id === id);
     if (!c) fail('This company does not exist.');
     c.suspended = Boolean(suspended);
+    notifyEvents.subscriptionChanged(d, c, suspended ? 'Your workspace was suspended' : 'Your workspace is active again', suspended ? 'Deskora suspended this workspace. Contact Deskora support.' : 'Deskora reactivated this workspace.');
   });
 }
 
@@ -120,6 +124,7 @@ export async function decidePlanRequest(requestId, approve) {
     }
     r.status = approve ? 'approved' : 'declined';
     r.decidedAt = now();
+    notifyEvents.subscriptionChanged(d, c, approve ? `Plan change approved: ${findPlan(d, r.toPlan).name}` : 'Plan change declined', approve ? 'Deskora approved your plan change request.' : `Deskora declined the change to ${findPlan(d, r.toPlan).name}.`);
   });
 }
 

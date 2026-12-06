@@ -63,9 +63,9 @@ export default function MyTickets() {
             </thead>
             <tbody>
               {data.map((t) => (
-                <tr key={t.id} className="clickable" onClick={() => navigate(`/app/agent/tickets/${t.id}`)}>
+                <tr key={t.id} className="clickable" onClick={() => navigate(`/app/tickets/${t.id}`)}>
                   <td>
-                    <Link to={`/app/agent/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
+                    <Link to={`/app/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                     <span className="sub">#{t.number} · {t.category}</span>
                   </td>
                   <td data-label="Customer">{t.customer?.name}<span className="sub">{t.customer?.email}</span></td>

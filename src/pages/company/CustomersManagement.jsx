@@ -38,12 +38,12 @@ export default function CustomersManagement() {
             </thead>
             <tbody>
               {data.map((c) => (
-                <tr key={c.id} className="clickable" onClick={() => navigate(`/app/company/customers/${c.id}`)}>
+                <tr key={c.id} className="clickable" onClick={() => navigate(`/app/company-admin/customers/${c.id}`)}>
                   <td>
                     <span className="who">
                       <Avatar name={c.name} color="#5a6b7d" size={30} />
                       <span>
-                        <Link to={`/app/company/customers/${c.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{c.name}</Link>
+                        <Link to={`/app/company-admin/customers/${c.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{c.name}</Link>
                         {c.org && <span className="sub">{c.org}</span>}
                       </span>
                     </span>

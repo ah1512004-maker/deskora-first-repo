@@ -2,9 +2,10 @@
 // "Company admin" means the users with the owner or admin role.
 
 import { mutate, uid } from './store.js';
+import { notifyEvents } from './api.js';
 import {
   memberSession, fail, clean, isEmail, now, average, byNewest, findPlan, seatsUsed, companyStatus,
-  firstResponseMs, decorateTicket, publicUser, LANGUAGES,
+  firstResponseMs, decorateTicket, publicUser, LANGUAGES, isTeamMember,
 } from './roleData.js';
 
 const ADMIN = ['owner', 'admin'];
@@ -33,7 +34,7 @@ export async function listCompanyTickets({ q = '', status = 'all', priority = 'a
 export async function listAssignableAgents() {
   const { db, company } = memberSession(ADMIN);
   return db.users
-    .filter((u) => u.companyId === company.id && u.status === 'active')
+    .filter((u) => u.companyId === company.id && u.status === 'active' && isTeamMember(u))
     .map((u) => ({
       ...publicUser(u),
       openTickets: db.tickets.filter((t) => t.assigneeId === u.id && (t.status === 'open' || t.status === 'pending')).length,
@@ -55,15 +56,17 @@ export async function getAssignmentQueue() {
 }
 
 export async function assignTicket(ticketId, agentId) {
-  const { company } = memberSession(ADMIN);
+  const { user, company } = memberSession(ADMIN);
   mutate((db) => {
     const t = db.tickets.find((x) => x.id === ticketId && x.companyId === company.id);
     if (!t) fail('This ticket does not exist.');
     if (!agentId) fail('Choose an agent.');
-    const agent = db.users.find((u) => u.id === agentId && u.companyId === company.id && u.status === 'active');
+    const agent = db.users.find((u) => u.id === agentId && u.companyId === company.id && u.status === 'active' && isTeamMember(u));
     if (!agent) fail('This agent is not active. Choose someone else.');
+    const changed = t.assigneeId !== agent.id;
     t.assigneeId = agent.id;
     t.updatedAt = now();
+    if (changed) notifyEvents.ticketAssigned(db, t, user.id);
   });
 }
 
@@ -73,7 +76,7 @@ export async function listTeamMembers() {
   const { db, user, company } = memberSession(ADMIN);
   const plan = findPlan(db, company.plan);
   const members = db.users
-    .filter((u) => u.companyId === company.id && u.status !== 'removed')
+    .filter((u) => u.companyId === company.id && u.status !== 'removed' && isTeamMember(u))
     .map((u) => ({
       ...publicUser(u),
       isMe: u.id === user.id,
@@ -114,7 +117,7 @@ export async function editAgent(id, { name, email, role }) {
   if (!clean(name)) fail('Enter a name.');
   if (!isEmail(email)) fail('Enter a valid email.');
   mutate((d) => {
-    const m = d.users.find((u) => u.id === id && u.companyId === company.id && u.status !== 'removed');
+    const m = d.users.find((u) => u.id === id && u.companyId === company.id && u.status !== 'removed' && isTeamMember(u));
     if (!m) fail('This team member does not exist.');
     if (d.users.some((u) => u.id !== id && u.status !== 'removed' && u.email.toLowerCase() === clean(email).toLowerCase())) fail('Another account uses this email.');
     m.name = clean(name);
@@ -134,7 +137,7 @@ export async function setAgentActive(id, active) {
   if (id === user.id) fail('You cannot deactivate yourself.');
   if (active) checkSeat(db, company);
   return mutate((d) => {
-    const m = d.users.find((u) => u.id === id && u.companyId === company.id && u.status !== 'removed');
+    const m = d.users.find((u) => u.id === id && u.companyId === company.id && u.status !== 'removed' && isTeamMember(u));
     if (!m) fail('This team member does not exist.');
     if (m.role === 'owner') fail('The owner cannot be deactivated.');
     let unassigned = 0;
@@ -260,7 +263,7 @@ export async function getAnalytics({ from, to }) {
   const allScores = scores(tickets);
 
   const perAgent = db.users
-    .filter((u) => u.companyId === company.id && u.status !== 'removed')
+    .filter((u) => u.companyId === company.id && u.status !== 'removed' && isTeamMember(u))
     .map((u) => {
       const mine = tickets.filter((t) => t.assigneeId === u.id);
       return {
@@ -324,6 +327,7 @@ export async function requestPlanChange({ planId, note }) {
       id: uid('pr'), companyId: company.id, fromPlan: company.plan, toPlan: plan.id, note: clean(note),
       status: 'pending', requestedBy: user.name, createdAt: now(),
     });
+    notifyEvents.platform(d, `${company.name} asked for the ${plan.name} plan`, `Requested by ${user.name}. Approve or decline it on the company page.`, `/app/super-admin/companies/${company.id}`);
   });
 }
 

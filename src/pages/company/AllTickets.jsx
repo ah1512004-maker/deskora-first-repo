@@ -23,14 +23,14 @@ export default function AllTickets() {
     if (value === DEFAULTS[key]) next.delete(key); else next.set(key, value);
     setParams(next, { replace: true });
   };
-  const open = (t) => navigate(`/app/agent/tickets/${t.id}`, { state: { from: '/app/company/tickets' } });
+  const open = (t) => navigate(`/app/tickets/${t.id}`, { state: { from: '/app/company-admin/tickets' } });
 
   return (
     <>
       <PageHeader
         title="All tickets"
         subtitle={tickets ? `${tickets.length} ${tickets.length === 1 ? 'ticket' : 'tickets'} in your company` : 'Every ticket in your company.'}
-        actions={<Link to="/app/company/assignment" className="btn btn-outline">Assign tickets</Link>}
+        actions={<Link to="/app/company-admin/assignment" className="btn btn-outline">Assign tickets</Link>}
       />
 
       <div className="filters">
@@ -80,7 +80,7 @@ export default function AllTickets() {
                 <tr key={t.id} className={`clickable${t.assigneeId ? '' : ' rx-row-unassigned'}`} onClick={() => open(t)}>
                   <td className="nowrap">#{t.number}</td>
                   <td data-label="Subject">
-                    <Link to={`/app/agent/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
+                    <Link to={`/app/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                     <span className="sub">{t.category}</span>
                   </td>
                   <td data-label="Customer">{t.customer?.name}<span className="sub">{t.customer?.email}</span></td>

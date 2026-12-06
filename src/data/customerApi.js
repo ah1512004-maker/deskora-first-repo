@@ -2,6 +2,8 @@
 // and internal notes from the team are NEVER returned here.
 
 import { readDb, mutate, uid, getSessionUserId } from './store.js';
+import { notifyEvents } from './api.js';
+import { ROLES } from './roles.js';
 import {
   ensureRoleData, customerSession, fail, clean, now, byNewest, ticketThread, cleanAttachments, TICKET_CATEGORIES,
 } from './roleData.js';
@@ -10,7 +12,8 @@ import {
 export async function getCustomerMe() {
   ensureRoleData();
   const db = readDb();
-  const customer = db?.customers.find((c) => c.id === getSessionUserId());
+  const user = db?.users.find((u) => u.id === getSessionUserId() && u.status === 'active' && u.role === ROLES.CUSTOMER);
+  const customer = user && db.customers.find((c) => c.id === user.customerId);
   if (!customer) return null;
   const company = db.companies.find((c) => c.id === customer.companyId);
   return { customer, company: { id: company.id, name: company.name, slug: company.slug } };
@@ -36,7 +39,7 @@ export async function listMyRequests({ status = 'all' } = {}) {
 }
 
 export async function createRequest({ subject, category, description, attachments }) {
-  const { customer } = customerSession();
+  const { user, customer } = customerSession();
   if (!clean(subject)) fail('Add a subject.');
   if (clean(subject).length > 120) fail('Keep the subject under 120 characters.');
   if (!TICKET_CATEGORIES.includes(category)) fail('Choose a category.');
@@ -53,6 +56,7 @@ export async function createRequest({ subject, category, description, attachment
       id: uid('m'), ticketId: ticket.id, authorType: 'customer', authorId: customer.id, body: clean(description),
       internal: false, attachments: files, createdAt: now(),
     });
+    notifyEvents.newTicket(db, ticket, user.id);
     return { id: ticket.id, number: ticket.number };
   });
 }
@@ -97,6 +101,7 @@ export async function replyToMyRequest(id, { body, attachments }) {
     t.status = 'open';
     delete t.resolvedAt;
     t.updatedAt = now();
+    notifyEvents.customerReplied(db, t);
   });
 }
 
@@ -111,5 +116,6 @@ export async function rateMyRequest(id, { score, comment }) {
     if (t.status !== 'resolved' && t.status !== 'closed') fail('You can rate a ticket once it is resolved.');
     if (t.rating) fail('You already rated this ticket.');
     t.rating = { score: s, comment: clean(comment), createdAt: now() };
+    notifyEvents.ticketRated(db, t, s);
   });
 }

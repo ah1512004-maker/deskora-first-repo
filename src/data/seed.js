@@ -207,7 +207,6 @@ export async function upgradeSeed(db) {
   const password = await hashPassword(DEMO_LOGIN.password);
   db.meta ??= {};
   db.notifications ??= [];
-  db.ratings ??= [];
   db.passwordResets ??= [];
   db.contactMessages ??= [];
   db.users.forEach((u) => { u.prefs ??= defaultPrefs(); });
@@ -227,11 +226,19 @@ export async function upgradeSeed(db) {
     });
   }
 
+  // Ratings live on the ticket: ticket.rating = { score, comment, createdAt }.
+  // Older saved data kept them in a separate db.ratings list: move them onto the tickets.
+  if (Array.isArray(db.ratings)) {
+    db.ratings.forEach((r) => {
+      const t = db.tickets.find((x) => x.id === r.ticketId);
+      if (t && !t.rating) t.rating = { score: r.score, comment: r.comment ?? '', createdAt: r.createdAt };
+    });
+    delete db.ratings;
+  }
   if (acme && !db.meta.ratingsSeeded) {
     [['t_4', 5, 'Quick and clear answer, thanks!'], ['t_10', 4, 'Fixed after the update.'], ['t_13', 3, '']].forEach(([ticketId, score, comment], i) => {
       const t = db.tickets.find((x) => x.id === ticketId);
-      if (!t) return;
-      db.ratings.push({ id: `r_${i + 1}`, companyId: acme.id, ticketId, customerId: t.customerId, agentId: t.assigneeId, score, comment, createdAt: iso((20 + i * 30) * HOUR) });
+      if (t && !t.rating) t.rating = { score, comment, createdAt: iso((20 + i * 30) * HOUR) };
     });
     db.meta.ratingsSeeded = true;
   }
@@ -246,11 +253,11 @@ export async function upgradeSeed(db) {
       n('u_maya', acme.id, 'subscription', 'Payment received', 'Your Growth plan was renewed.', '/app/billing', 300, true);
       n('u_lena', acme.id, 'ticket_assigned', 'Ticket #1003 assigned to you', 'Export to CSV is missing the date column', '/app/tickets/t_3', 26);
       n('u_lena', acme.id, 'ticket_reply', 'New reply on #1006', 'Fatima Zahra replied to "Request: dark mode"', '/app/tickets/t_6', 5);
-      n('u_cust_jordan', acme.id, 'ticket_status', 'Request #1009 was closed', 'Change the email on my account', '/app/customer', 120, true);
-      n('u_cust_jordan', acme.id, 'ticket_reply', 'Acme Cloud is working on #1001', 'Your request "Cannot log in after password reset" is being handled.', '/app/customer', 1);
+      n('u_cust_jordan', acme.id, 'ticket_status', 'Request #1009 was closed', 'Change the email on my account', '/app/customer/tickets/t_9', 120, true);
+      n('u_cust_jordan', acme.id, 'ticket_reply', 'Acme Cloud is working on #1001', 'Your request "Cannot log in after password reset" is being handled.', '/app/customer/tickets/t_1', 1);
     }
-    n('u_super', null, 'platform', 'New company signed up', 'Acme Cloud started on the Growth plan.', '/app/super-admin', 1300, true);
-    n('u_super', null, 'platform', 'Welcome to the platform console', 'Platform tools are coming soon.', '/app/super-admin', 2);
+    n('u_super', null, 'platform', 'New company signed up', 'Acme Cloud started on the Growth plan.', '/app/super-admin/companies/co_acme', 1300, true);
+    n('u_super', null, 'platform', 'Welcome to the platform console', 'Review companies, plans, users and payments from the side menu.', '/app/super-admin', 2);
     db.meta.notificationsSeeded = true;
   }
   return db;

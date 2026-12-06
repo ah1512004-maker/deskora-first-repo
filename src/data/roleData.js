@@ -12,10 +12,13 @@
 import { readDb, mutate, uid, getSessionUserId, setSessionUserId } from './store.js';
 import { ApiError } from './api.js';
 import { PLANS } from './plans.js';
+import { ROLES, STAFF_ROLES, dashboardPath } from './roles.js';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
-const ROLE_DATA_VERSION = 1;
+// Version 2: works with the shared login (roles.js): the Super Admin and Customer
+// sign in as normal users, and ratings live on the ticket (ticket.rating).
+const ROLE_DATA_VERSION = 2;
 
 /* ───────────────────────── Small helpers ───────────────────────── */
 
@@ -61,8 +64,11 @@ export function companyStatus(company) {
 
 /** Members who take a seat: everyone except removed and deactivated people. */
 export function seatsUsed(db, companyId) {
-  return db.users.filter((u) => u.companyId === companyId && (u.status === 'active' || u.status === 'invited')).length;
+  return db.users.filter((u) => u.companyId === companyId && STAFF_ROLES.includes(u.role) && (u.status === 'active' || u.status === 'invited')).length;
 }
+
+/** Company staff only (owner, admin, agent). Customer logins are users too, but never team members. */
+export const isTeamMember = (u) => STAFF_ROLES.includes(u.role);
 
 /** Time from the customer's first message to the first public team reply. */
 export function firstResponseMs(db, ticket) {
@@ -124,43 +130,56 @@ export function ticketThread(db, ticketId, { includeNotes }) {
 }
 
 /* ───────────────────────── Sessions for each role ───────────────────────── */
-// All 4 roles share the one session key from store.js. The id tells who it is:
-// "ps_…" is Deskora staff, "u_…" is a company member, "c_…" is a customer.
+// All 4 roles use the one shared login from api.js / auth.jsx (one session key in store.js).
+// The logged-in user's role (roles.js) decides what they may call.
 
+function sessionUser(db) {
+  return db.users.find((u) => u.id === getSessionUserId() && u.status === 'active') ?? null;
+}
+
+/** The Super Admin. `staff` is their row in the Deskora staff list (Platform users page). */
 export function platformSession() {
   ensureRoleData();
   const db = readDb();
-  const staff = db.platformStaff.find((s) => s.id === getSessionUserId() && s.status === 'active');
-  if (!staff) fail('Please choose the Super admin role again.');
-  return { db, staff };
+  const user = sessionUser(db);
+  if (!user || user.role !== ROLES.SUPER_ADMIN) fail('Only the Super Admin can do that. Please log in again.');
+  const staff = db.platformStaff.find((s) => s.id === user.id) ?? { id: user.id, name: user.name, email: user.email, role: 'superadmin', status: 'active', color: user.color };
+  if (staff.status !== 'active') fail('Your Deskora staff account is disabled.');
+  return { db, staff: { ...staff, name: user.name, email: user.email, color: user.color }, user };
 }
 
-export function memberSession(roles) {
+/** A company member. By default company staff only (owner, admin, agent), never customers. */
+export function memberSession(roles = STAFF_ROLES) {
   ensureRoleData();
   const db = readDb();
-  const user = db.users.find((u) => u.id === getSessionUserId() && u.status === 'active');
+  const user = sessionUser(db);
   if (!user) fail('Please log in again.');
-  if (roles && !roles.includes(user.role)) fail('You do not have permission to do that.');
+  if (!roles.includes(user.role)) fail('You do not have permission to do that.');
   const company = db.companies.find((c) => c.id === user.companyId);
+  if (!company) fail('Your company workspace was not found.');
   return { db, user, company };
 }
 
+/** A customer login. `customer` is the customer record their tickets belong to. */
 export function customerSession() {
   ensureRoleData();
   const db = readDb();
-  const customer = db.customers.find((c) => c.id === getSessionUserId());
-  if (!customer) fail('Please choose the Customer role again.');
+  const user = sessionUser(db);
+  if (!user || user.role !== ROLES.CUSTOMER) fail('Please log in with a customer account.');
+  const customer = db.customers.find((c) => c.id === user.customerId && c.companyId === user.companyId);
+  if (!customer) fail('Your customer profile was not found.');
   const company = db.companies.find((c) => c.id === customer.companyId);
-  return { db, customer, company };
+  return { db, user, customer, company };
 }
 
 /* ───────────────────────── Demo role picker ───────────────────────── */
 
+// The same 4 demo people as the login page (seed.js DEMO_ACCOUNTS).
 export const DEMO_ROLES = [
-  { key: 'superadmin', id: 'ps_selin', label: 'Super admin', home: '/platform', text: 'Runs the whole Deskora platform: companies, plans, users, payments.' },
-  { key: 'companyAdmin', id: 'u_maya', label: 'Company admin', home: '/app', text: 'Manages the Acme Cloud workspace: tickets, team, customers, billing.' },
-  { key: 'agent', id: 'u_lena', label: 'Support agent', home: '/app', text: 'Answers the tickets assigned to them at Acme Cloud.' },
-  { key: 'customer', id: 'c_1', label: 'Customer', home: '/portal', text: 'Asks Acme Cloud for help and follows their tickets.' },
+  { key: 'superadmin', id: 'u_super', label: 'Super admin', text: 'Runs the whole Deskora platform: companies, plans, users, payments.' },
+  { key: 'companyAdmin', id: 'u_maya', label: 'Company admin', text: 'Manages the Acme Cloud workspace: tickets, team, customers, billing.' },
+  { key: 'agent', id: 'u_lena', label: 'Support agent', text: 'Answers the tickets assigned to them at Acme Cloud.' },
+  { key: 'customer', id: 'u_cust_jordan', label: 'Customer', text: 'Asks Acme Cloud for help and follows their tickets.' },
 ];
 
 /** Signs in as one of the demo people without a password. Demo only. */
@@ -168,22 +187,19 @@ export async function enterDemoRole(key) {
   ensureRoleData();
   const role = DEMO_ROLES.find((r) => r.key === key);
   if (!role) fail('Unknown role.');
-  const db = readDb();
-  const exists = db.platformStaff.some((s) => s.id === role.id && s.status === 'active')
-    || db.users.some((u) => u.id === role.id && u.status === 'active')
-    || db.customers.some((c) => c.id === role.id);
-  if (!exists) fail('This demo person no longer exists or is disabled. Reset the demo data in Settings and try again.');
-  setSessionUserId(role.id);
-  return role.home;
+  const user = readDb().users.find((u) => u.id === role.id && u.status === 'active');
+  if (!user) fail('This demo person no longer exists or is disabled. Reset the demo data from your profile page and try again.');
+  setSessionUserId(user.id);
+  return dashboardPath(user.role);
 }
 
 export async function getDemoPeople() {
   ensureRoleData();
   const db = readDb();
   return DEMO_ROLES.map((r) => {
-    const person = db.platformStaff.find((s) => s.id === r.id) ?? db.users.find((u) => u.id === r.id) ?? db.customers.find((c) => c.id === r.id);
+    const person = db.users.find((u) => u.id === r.id);
     const company = person?.companyId ? db.companies.find((c) => c.id === person.companyId) : null;
-    return { ...r, name: person?.name ?? 'Missing', email: person?.email ?? '', company: company?.name ?? 'Deskora' };
+    return { ...r, home: person ? dashboardPath(person.role) : '/login', name: person?.name ?? 'Missing', email: person?.email ?? '', company: company?.name ?? 'Deskora' };
   });
 }
 
@@ -231,6 +247,11 @@ function extendDemoData(db) {
     { id: 'ps_emre', name: 'Emre Yıldız', email: 'emre@deskora.app', role: 'support', status: 'active', color: '#2f6f8f', createdAt: iso(300 * DAY) },
     { id: 'ps_zeynep', name: 'Zeynep Kaya', email: 'zeynep@deskora.app', role: 'billing', status: 'disabled', color: '#a0522d', createdAt: iso(200 * DAY) },
   ];
+  // The Super Admin who logs in (seed.js u_super) is Deskora staff too.
+  const superUser = db.users.find((u) => u.id === 'u_super');
+  if (superUser && !db.platformStaff.some((s) => s.id === superUser.id)) {
+    db.platformStaff.unshift({ id: superUser.id, name: superUser.name, email: superUser.email, role: 'superadmin', status: 'active', color: superUser.color ?? '#7c3aed', createdAt: superUser.createdAt });
+  }
   db.platformSettings ??= { name: 'Deskora', supportEmail: 'help@deskora.app', language: 'en' };
   db.planRequests ??= [];
 

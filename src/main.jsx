@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import { ensureDb } from './data/store.js';
+import { ensureRoleData } from './data/roleData.js';
 import { initTheme } from './lib/theme.jsx';
 import { AuthProvider } from './lib/auth.jsx';
 import { ToastProvider } from './lib/toast.jsx';
@@ -17,6 +18,8 @@ if (window.location.protocol.startsWith('http') && window.location.pathname !== 
 
 initTheme();
 await ensureDb();
+// Extra demo companies, plans, platform staff and ticket history for the 4 role areas.
+ensureRoleData();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import {
-  RequireAuth, RequireRole, RequireGroup, DashboardRedirect,
+  RequireAuth, RequireRole, RequireGroup, DashboardRedirect, useAuth,
 } from './lib/auth.jsx';
+import { roleGroup } from './data/roles.js';
 
 import MarketingLayout from './components/MarketingLayout.jsx';
 import AppLayout from './components/AppLayout.jsx';
@@ -26,60 +27,18 @@ import CustomerDashboard from './pages/dashboards/CustomerDashboard.jsx';
 import Profile from './pages/shared/Profile.jsx';
 import Notifications from './pages/shared/Notifications.jsx';
 
-import Tickets from './pages/app/Tickets.jsx';
-import TicketDetail from './pages/app/TicketDetail.jsx';
 import NewTicket from './pages/app/NewTicket.jsx';
-import Customers from './pages/app/Customers.jsx';
-import Team from './pages/app/Team.jsx';
 import KnowledgeBase from './pages/app/KnowledgeBase.jsx';
 import ArticleEditor from './pages/app/ArticleEditor.jsx';
 import Settings from './pages/app/Settings.jsx';
 import Billing from './pages/app/Billing.jsx';
-
-import AdminLayout from './components/AdminLayout.jsx';
-import AdminDashboard from './pages/admin/AdminDashboard.jsx';
-import CompaniesManagement from './pages/admin/CompaniesManagement.jsx';
-import SubscriptionPlans from './pages/admin/SubscriptionPlans.jsx';
-import AdminPlatformUsers from './pages/admin/PlatformUsers.jsx';
-import PaymentsRevenue from './pages/admin/PaymentsRevenue.jsx';
-import AdminPlatformSettings from './pages/admin/PlatformSettings.jsx';
-
-import CompanyLayout, { COMPANY_LINKS } from './pages/company/CompanyLayout.jsx';
-import CompanyDashboard from './pages/company/CompanyDashboard.jsx';
-import AgentLayout, { AGENT_LINKS } from './pages/agent/AgentLayout.jsx';
-import AgentOverview from './pages/agent/AgentDashboard.jsx';
-import CustomerOverview from './pages/customer/CustomerDashboard.jsx';
-import ComingSoon from './pages/shared/ComingSoon.jsx';
+// The staff ticket page (Anas): conversation, replies, internal notes, status and priority.
+import AgentTicket from './pages/agent/AgentTicket.jsx';
+// Demo role picker (Anas): logs in as one of the 4 demo accounts.
+import DemoRoles from './pages/DemoRoles.jsx';
 
 import HelpCenter from './pages/portal/HelpCenter.jsx';
 import HelpArticle from './pages/portal/HelpArticle.jsx';
-
-// Feature pages for the 4 roles (Super admin, Company admin, Support agent, Customer)
-import RoleLayout from './components/RoleLayout.jsx';
-import DemoRoles from './pages/DemoRoles.jsx';
-import PlatformCompanies from './pages/platform/Companies.jsx';
-import PlatformCompanyDetails from './pages/platform/CompanyDetails.jsx';
-import PlatformPlans from './pages/platform/Plans.jsx';
-import PlatformUsers from './pages/platform/PlatformUsers.jsx';
-import PlatformPayments from './pages/platform/Payments.jsx';
-import PlatformSettings from './pages/platform/PlatformSettings.jsx';
-import CompanyAllTickets from './pages/company/AllTickets.jsx';
-import CompanyTicketAssignment from './pages/company/TicketAssignment.jsx';
-import CompanyTeam from './pages/company/TeamManagement.jsx';
-import CompanyCustomers from './pages/company/CustomersManagement.jsx';
-import CompanyCustomerTickets from './pages/company/CustomerTickets.jsx';
-import CompanyRoles from './pages/company/RolesPermissions.jsx';
-import CompanyAnalytics from './pages/company/Analytics.jsx';
-import CompanySubscription from './pages/company/Subscription.jsx';
-import CompanySettings from './pages/company/CompanySettings.jsx';
-import AgentMyTickets from './pages/agent/MyTickets.jsx';
-import AgentTicket from './pages/agent/AgentTicket.jsx';
-import AgentPerformance from './pages/agent/Performance.jsx';
-import CustomerMyTickets from './pages/customer/CustomerTickets.jsx';
-import CustomerCreateTicket from './pages/customer/CreateTicket.jsx';
-import CustomerTicket from './pages/customer/CustomerTicket.jsx';
-
-const COMPANY_ADMIN = ['owner', 'admin'];
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -90,6 +49,34 @@ function ScrollToTop() {
 /** Company workspace pages are for company admins and support agents. */
 function Staff({ children }) {
   return <RequireGroup groups={['company-admin', 'agent']}>{children}</RequireGroup>;
+}
+
+/** Old shared addresses now open the right page for the user's role. */
+function ByGroup({ to }) {
+  const { me } = useAuth();
+  const { id } = useParams();
+  const target = to[roleGroup(me.user.role)] ?? '/app';
+  return <Navigate to={id ? `${target}/${id}` : target} replace />;
+}
+
+// Addresses used by the team branches before integration (/admin, /company, /agent,
+// /customer, /platform, /portal). They now redirect to the same page under /app.
+const LEGACY = {
+  admin: ['/app/super-admin', {}],
+  platform: ['/app/super-admin', {}],
+  company: ['/app/company-admin', { tickets: 'tickets', agents: 'team', customers: 'customers', reports: 'analytics', settings: 'settings' }],
+  agent: ['/app/agent', { tickets: 'tickets', pending: 'tickets', resolved: 'tickets', performance: 'performance' }],
+  customer: ['/app/customer', {}],
+  portal: ['/app/customer', {}],
+};
+
+function Legacy({ area }) {
+  const rest = useParams()['*'] ?? '';
+  const [base, renames] = LEGACY[area];
+  const [first, ...more] = rest.split('/').filter(Boolean);
+  const keepAll = Object.keys(renames).length === 0;
+  const path = !first ? '' : keepAll ? [first, ...more].join('/') : renames[first] ? [renames[first], ...more].join('/') : '';
+  return <Navigate to={path ? `${base}/${path}` : base} replace />;
 }
 
 export default function App() {
@@ -122,88 +109,28 @@ export default function App() {
           <Route path="profile" element={<Profile />} />
           <Route path="notifications" element={<Notifications />} />
 
-          {/* Company workspace pages: company admins and agents */}
-          <Route path="tickets" element={<Staff><Tickets /></Staff>} />
+          {/* Shared staff pages: company admins and agents */}
+          <Route path="tickets" element={<Staff><ByGroup to={{ 'company-admin': '/app/company-admin/tickets', agent: '/app/agent/tickets' }} /></Staff>} />
           <Route path="tickets/new" element={<Staff><NewTicket /></Staff>} />
-          <Route path="tickets/:id" element={<Staff><TicketDetail /></Staff>} />
-          <Route path="customers" element={<Staff><Customers /></Staff>} />
-          <Route path="team" element={<Staff><Team /></Staff>} />
+          <Route path="tickets/:id" element={<Staff><AgentTicket /></Staff>} />
           <Route path="knowledge" element={<Staff><KnowledgeBase /></Staff>} />
           <Route path="knowledge/new" element={<Staff><ArticleEditor /></Staff>} />
           <Route path="knowledge/:id" element={<Staff><ArticleEditor /></Staff>} />
-          <Route path="settings" element={<Staff><Settings /></Staff>} />
+
+          {/* Company admin only: help center settings, demo data, payment method */}
+          <Route path="settings" element={<RequireGroup groups={['company-admin']}><Settings /></RequireGroup>} />
           <Route path="billing" element={<RequireRole roles={['owner', 'admin']}><Billing /></RequireRole>} />
-
-          {/* Company admin feature pages */}
-          <Route path="company/tickets" element={<RequireRole roles={COMPANY_ADMIN}><CompanyAllTickets /></RequireRole>} />
-          <Route path="company/assignment" element={<RequireRole roles={COMPANY_ADMIN}><CompanyTicketAssignment /></RequireRole>} />
-          <Route path="company/team" element={<RequireRole roles={COMPANY_ADMIN}><CompanyTeam /></RequireRole>} />
-          <Route path="company/customers" element={<RequireRole roles={COMPANY_ADMIN}><CompanyCustomers /></RequireRole>} />
-          <Route path="company/customers/:id" element={<RequireRole roles={COMPANY_ADMIN}><CompanyCustomerTickets /></RequireRole>} />
-          <Route path="company/roles" element={<RequireRole roles={COMPANY_ADMIN}><CompanyRoles /></RequireRole>} />
-          <Route path="company/analytics" element={<RequireRole roles={COMPANY_ADMIN}><CompanyAnalytics /></RequireRole>} />
-          <Route path="company/subscription" element={<RequireRole roles={COMPANY_ADMIN}><CompanySubscription /></RequireRole>} />
-          <Route path="company/settings" element={<RequireRole roles={COMPANY_ADMIN}><CompanySettings /></RequireRole>} />
-
-          {/* Support agent feature pages (admins can open a ticket here too) */}
-          <Route path="agent/tickets" element={<AgentMyTickets />} />
-          <Route path="agent/tickets/:id" element={<AgentTicket />} />
-          <Route path="agent/performance" element={<AgentPerformance />} />
-
+          <Route path="customers" element={<Staff><ByGroup to={{ 'company-admin': '/app/company-admin/customers' }} /></Staff>} />
+          <Route path="customers/:id" element={<Staff><ByGroup to={{ 'company-admin': '/app/company-admin/customers' }} /></Staff>} />
+          <Route path="team" element={<Staff><ByGroup to={{ 'company-admin': '/app/company-admin/team' }} /></Staff>} />
           <Route path="*" element={<DashboardRedirect />} />
         </Route>
 
-        {/* Super Admin dashboard (UI only for now, no login check yet) */}
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="companies" element={<CompaniesManagement />} />
-          <Route path="plans" element={<SubscriptionPlans />} />
-          <Route path="users" element={<AdminPlatformUsers />} />
-          <Route path="payments" element={<PaymentsRevenue />} />
-          <Route path="settings" element={<AdminPlatformSettings />} />
-          <Route path="*" element={<Navigate to="/admin" replace />} />
-        </Route>
-
-        {/* Company Admin, Support Agent and Customer dashboards (UI only, overview pages built so far) */}
-        <Route path="/company" element={<CompanyLayout />}>
-          <Route index element={<CompanyDashboard />} />
-          {COMPANY_LINKS.slice(1).map((l) => (
-            <Route key={l.to} path={l.to.split('/').pop()} element={<ComingSoon title={l.title} back="/company" />} />
-          ))}
-          <Route path="*" element={<Navigate to="/company" replace />} />
-        </Route>
-        <Route path="/agent" element={<AgentLayout />}>
-          <Route index element={<AgentOverview />} />
-          {AGENT_LINKS.slice(1).map((l) => (
-            <Route key={l.to} path={l.to.split('/').pop()} element={<ComingSoon title={l.title} back="/agent" />} />
-          ))}
-          <Route path="*" element={<Navigate to="/agent" replace />} />
-        </Route>
-        <Route path="/customer" element={<CustomerOverview />} />
-
-        {/* Choose a demo role (Super admin, Company admin, Support agent, Customer) */}
+        {/* Pick one of the 4 demo accounts without typing a password (demo only) */}
         <Route path="/roles" element={<DemoRoles />} />
 
-        {/* Super admin feature pages. The Overview page will be the index route. */}
-        <Route path="/platform" element={<RoleLayout area="platform" />}>
-          <Route index element={<Navigate to="/platform/companies" replace />} />
-          <Route path="companies" element={<PlatformCompanies />} />
-          <Route path="companies/:id" element={<PlatformCompanyDetails />} />
-          <Route path="plans" element={<PlatformPlans />} />
-          <Route path="users" element={<PlatformUsers />} />
-          <Route path="payments" element={<PlatformPayments />} />
-          <Route path="settings" element={<PlatformSettings />} />
-          <Route path="*" element={<Navigate to="/platform" replace />} />
-        </Route>
-
-        {/* Customer feature pages. The Overview page will be the index route. */}
-        <Route path="/portal" element={<RoleLayout area="customer" />}>
-          <Route index element={<Navigate to="/portal/tickets" replace />} />
-          <Route path="tickets" element={<CustomerMyTickets />} />
-          <Route path="tickets/new" element={<CustomerCreateTicket />} />
-          <Route path="tickets/:id" element={<CustomerTicket />} />
-          <Route path="*" element={<Navigate to="/portal" replace />} />
-        </Route>
+        {/* Old team-branch addresses */}
+        {Object.keys(LEGACY).map((area) => <Route key={area} path={`/${area}/*`} element={<Legacy area={area} />} />)}
 
         <Route path="/help/:slug" element={<HelpCenter />} />
         <Route path="/help/:slug/articles/:articleId" element={<HelpArticle />} />

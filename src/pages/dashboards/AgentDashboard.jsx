@@ -1,18 +1,24 @@
-// TEAM: Support Agent dashboard. Temporary placeholder: replace this whole file.
-// Route: /app/agent (role 'agent'). See INTEGRATION_GUIDE.md.
-// For now it reuses the existing workspace overview so the demo stays useful.
-import DashboardPlaceholder from '../../components/DashboardPlaceholder.jsx';
-import Dashboard from '../app/Dashboard.jsx';
+// Support Agent area: /app/agent/* (role 'agent').
+// Overview: Hassan (pages/agent/AgentDashboard.jsx). Feature pages: Anas (pages/agent/*).
+// A ticket opens on the shared staff ticket page /app/tickets/:id.
+import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import AgentOverview from '../agent/AgentDashboard.jsx';
+import AgentMyTickets from '../agent/MyTickets.jsx';
+import AgentPerformance from '../agent/Performance.jsx';
+
+function TicketRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/app/tickets/${id}`} replace />;
+}
 
 export default function AgentDashboard() {
   return (
-    <DashboardPlaceholder
-      title="Support Agent"
-      subtitle="Your queue and recent activity."
-      file="src/pages/dashboards/AgentDashboard.jsx"
-      ready={["listTickets({ assignee: 'me' })", 'getTicket(id)', 'replyToTicket(id, …)', 'updateTicket(id, …)']}
-    >
-      <Dashboard />
-    </DashboardPlaceholder>
+    <Routes>
+      <Route index element={<AgentOverview />} />
+      <Route path="tickets" element={<AgentMyTickets />} />
+      <Route path="tickets/:id" element={<TicketRedirect />} />
+      <Route path="performance" element={<AgentPerformance />} />
+      <Route path="*" element={<Navigate to="/app/agent" replace />} />
+    </Routes>
   );
 }

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { useAuth } from '../../lib/auth.jsx';
+import { roleGroup } from '../../data/roles.js';
 import { ArrowLeft, Send, StickyNote, Lock } from 'lucide-react';
 import {
   getAgentTicket, sendAgentReply, addInternalNote, setTicketStatus, setTicketPriority,
@@ -104,7 +106,9 @@ export default function AgentTicket() {
   const status = useAction((s) => setTicketStatus(id, s));
   const priority = useAction((p) => setTicketPriority(id, p));
 
-  const backTo = location.state?.from ?? '/app/agent/tickets';
+  const { me } = useAuth();
+  // Company admins open tickets from "All tickets", agents from "My tickets".
+  const backTo = location.state?.from ?? (roleGroup(me.user.role) === 'company-admin' ? '/app/company-admin/tickets' : '/app/agent/tickets');
   const back = <Link to={backTo} className="back-link"><ArrowLeft size={16} aria-hidden="true" /> Back to tickets</Link>;
   if (loading && !data) return <Loading />;
   if (error) return <>{back}<ErrorState error={error} /></>;
@@ -172,7 +176,7 @@ export default function AgentTicket() {
                 <h3 className="side-sub">Other tickets</h3>
                 <ul className="mini-list">
                   {otherTickets.map((o) => (
-                    <li key={o.id}><Link to={`/app/agent/tickets/${o.id}`}>#{o.number} {o.subject}</Link><StatusBadge status={o.status} /></li>
+                    <li key={o.id}><Link to={`/app/tickets/${o.id}`}>#{o.number} {o.subject}</Link><StatusBadge status={o.status} /></li>
                   ))}
                 </ul>
               </>

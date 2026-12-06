@@ -33,7 +33,7 @@ export default function CreateTicket() {
         <p className="rx-big-number">#{created.number}</p>
         <p className="muted">The support team will answer in your ticket. You can follow it in My tickets.</p>
         <div className="rx-row" style={{ justifyContent: 'center' }}>
-          <Link to={`/portal/tickets/${created.id}`} className="btn btn-primary">Open ticket #{created.number}</Link>
+          <Link to={`/app/customer/tickets/${created.id}`} className="btn btn-primary">Open ticket #{created.number}</Link>
           <button type="button" className="btn btn-outline" onClick={() => { setCreated(null); form.setValues({ subject: '', category: '', description: '', files: [] }); }}>Create another ticket</button>
         </div>
       </div>

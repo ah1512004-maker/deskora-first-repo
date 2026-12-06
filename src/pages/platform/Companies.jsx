@@ -126,9 +126,9 @@ export default function Companies() {
             </thead>
             <tbody>
               {data.map((c) => (
-                <tr key={c.id} className="clickable" onClick={() => navigate(`/platform/companies/${c.id}`)}>
+                <tr key={c.id} className="clickable" onClick={() => navigate(`/app/super-admin/companies/${c.id}`)}>
                   <td>
-                    <Link to={`/platform/companies/${c.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{c.name}</Link>
+                    <Link to={`/app/super-admin/companies/${c.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{c.name}</Link>
                     <span className="sub">{c.supportEmail}</span>
                   </td>
                   <td data-label="Plan">{c.plan.name}</td>

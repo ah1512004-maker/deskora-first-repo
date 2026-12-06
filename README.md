@@ -17,7 +17,7 @@ Open the **`view`** folder and double-click **`index.html`**. The whole app open
   - Company Admin: `demo@deskora.app`
   - Support Agent: `lena@acmecloud.example`
   - Customer: `jordan@northwind.example`
-- **Role dashboards:** double-click **`view/dashboards.html`** to pick the Super admin, Company admin, Support agent or Customer dashboard.
+- **Role dashboards (integrated):** log in with a demo account and you land on your role's dashboard: `/app/super-admin`, `/app/company-admin`, `/app/agent` or `/app/customer`. All four share one demo database in localStorage, so a ticket created by the customer, assigned by the admin and answered by the agent shows up everywhere. You can also pick a role without a password at `#/roles`. Old addresses (`/admin`, `/company`, `/agent`, `/customer`, `/platform`, `/portal`) redirect to the new ones.
 - **Demo card at signup:** `4242 4242 4242 4242`, any future date, any 3 digits. No real payment is made.
 
 > ⚠️ There are two `index.html` files. Open **`view/index.html`** to see the app. The `index.html` in the main folder is only Vite's starting file and shows a blank page if you double-click it.

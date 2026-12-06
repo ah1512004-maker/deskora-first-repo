@@ -59,7 +59,7 @@ export default function TicketAssignment() {
                   {rows.map((t) => (
                     <tr key={t.id} className={t.assigneeId ? '' : 'rx-row-unassigned'}>
                       <td>
-                        <Link to={`/app/agent/tickets/${t.id}`} className="ticket-link">#{t.number} {t.subject}</Link>
+                        <Link to={`/app/tickets/${t.id}`} className="ticket-link">#{t.number} {t.subject}</Link>
                         <span className="sub">{t.customer?.name} · {timeAgo(t.createdAt)}</span>
                         {!t.assigneeId && <span style={{ display: 'block', marginTop: '0.3rem' }}><UnassignedBadge /></span>}
                       </td>

@@ -42,7 +42,7 @@ export default function Performance() {
             {data.recentRatings.map((r) => (
               <li key={r.id}>
                 <span>
-                  <Link to={`/app/agent/tickets/${r.id}`}>#{r.number} {r.subject}</Link>
+                  <Link to={`/app/tickets/${r.id}`}>#{r.number} {r.subject}</Link>
                   {r.comment && <span className="sub">"{r.comment}"</span>}
                   <span className="sub">{timeAgo(r.createdAt)}</span>
                 </span>

@@ -92,7 +92,7 @@ export default function TeamManagement() {
           </button>
         )}
       />
-      {full && <Alert kind="info">All seats on your plan are used. <Link to="/app/company/subscription">Request a bigger plan</Link> to invite more people.</Alert>}
+      {full && <Alert kind="info">All seats on your plan are used. <Link to="/app/company-admin/subscription">Request a bigger plan</Link> to invite more people.</Alert>}
       <Alert kind="success">{notice}</Alert>
       <Alert>{reactivate.error}</Alert>
 

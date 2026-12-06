@@ -12,7 +12,7 @@ export default function CustomerTickets() {
   const { data, loading, error } = useQuery(() => getCompanyCustomer(id), [id]);
   useDocumentTitle(data ? data.customer.name : 'Customer');
 
-  const back = <Link to="/app/company/customers" className="back-link"><ArrowLeft size={16} aria-hidden="true" /> Customers</Link>;
+  const back = <Link to="/app/company-admin/customers" className="back-link"><ArrowLeft size={16} aria-hidden="true" /> Customers</Link>;
   if (loading && !data) return <Loading />;
   if (error) return <>{back}<ErrorState error={error} /></>;
 
@@ -49,8 +49,8 @@ export default function CustomerTickets() {
             </thead>
             <tbody>
               {tickets.map((t) => (
-                <tr key={t.id} className="clickable" onClick={() => navigate(`/app/agent/tickets/${t.id}`)}>
-                  <td><Link to={`/app/agent/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>#{t.number} {t.subject}</Link></td>
+                <tr key={t.id} className="clickable" onClick={() => navigate(`/app/tickets/${t.id}`)}>
+                  <td><Link to={`/app/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>#{t.number} {t.subject}</Link></td>
                   <td data-label="Agent">{t.assignee?.name ?? <UnassignedBadge />}</td>
                   <td data-label="Priority"><PriorityBadge priority={t.priority} /></td>
                   <td data-label="Status"><StatusBadge status={t.status} /></td>

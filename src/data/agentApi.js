@@ -3,6 +3,7 @@
 // Company admins can also open a ticket here (it is a shared inbox).
 
 import { mutate, uid } from './store.js';
+import { notifyEvents } from './api.js';
 import {
   memberSession, fail, clean, now, average, byNewest, decorateTicket, ticketThread, cleanAttachments,
   firstResponseMs, TICKET_STATUSES, TICKET_PRIORITIES,
@@ -60,6 +61,7 @@ export async function sendAgentReply(id, { body, attachments }) {
     if (t.status === 'open') t.status = 'pending';
     if (!t.assigneeId) t.assigneeId = user.id;
     t.updatedAt = now();
+    notifyEvents.agentReplied(db, t);
   });
 }
 
@@ -79,10 +81,12 @@ export async function setTicketStatus(id, status) {
   if (!TICKET_STATUSES.includes(status)) fail('Choose a status.');
   mutate((db) => {
     const t = findTicket(db, id, company.id);
+    const before = t.status;
     t.status = status;
     if (status === 'resolved' || status === 'closed') t.resolvedAt ??= now();
     else delete t.resolvedAt;
     t.updatedAt = now();
+    if (before !== status) notifyEvents.statusChanged(db, t);
   });
 }
 

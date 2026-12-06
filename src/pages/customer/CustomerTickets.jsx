@@ -27,7 +27,7 @@ export default function CustomerTickets() {
       <PageHeader
         title="My tickets"
         subtitle="Follow your requests and talk to the support team."
-        actions={<Link to="/portal/tickets/new" className="btn btn-primary"><Plus size={18} aria-hidden="true" /> Create ticket</Link>}
+        actions={<Link to="/app/customer/tickets/new" className="btn btn-primary"><Plus size={18} aria-hidden="true" /> Create ticket</Link>}
       />
       <div className="tabs" role="tablist" aria-label="Ticket status">
         {[['all', 'All'], ['open', 'Open'], ['pending', 'Pending'], ['resolved', 'Resolved'], ['closed', 'Closed']].map(([value, label]) => (
@@ -40,7 +40,7 @@ export default function CustomerTickets() {
           <EmptyState
             icon={Ticket}
             title={status === 'all' ? 'You have no tickets yet' : 'No tickets with this status'}
-            action={status === 'all' && <Link to="/portal/tickets/new" className="btn btn-primary btn-sm">Create your first ticket</Link>}
+            action={status === 'all' && <Link to="/app/customer/tickets/new" className="btn btn-primary btn-sm">Create your first ticket</Link>}
           >
             {status === 'all' ? 'When you need help, create a ticket and the team will answer here.' : null}
           </EmptyState>
@@ -58,10 +58,10 @@ export default function CustomerTickets() {
             </thead>
             <tbody>
               {data.map((t) => (
-                <tr key={t.id} className="clickable" onClick={() => navigate(`/portal/tickets/${t.id}`)}>
+                <tr key={t.id} className="clickable" onClick={() => navigate(`/app/customer/tickets/${t.id}`)}>
                   <td className="nowrap">#{t.number}</td>
                   <td data-label="Subject">
-                    <Link to={`/portal/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
+                    <Link to={`/app/customer/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                     <span className="sub">{t.category}</span>
                     {t.needsRating && <span style={{ display: 'block', marginTop: '0.3rem' }}><ToneBadge tone="accent"><Star size={11} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px' }} /> Rate this ticket</ToneBadge></span>}
                   </td>

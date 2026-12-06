@@ -91,7 +91,7 @@ export default function CustomerTicket() {
   const { data, loading, error } = useQuery(() => getMyRequest(id), [id]);
   useDocumentTitle(data ? `#${data.ticket.number} ${data.ticket.subject}` : 'My ticket');
 
-  const back = <Link to="/portal/tickets" className="back-link"><ArrowLeft size={16} aria-hidden="true" /> My tickets</Link>;
+  const back = <Link to="/app/customer/tickets" className="back-link"><ArrowLeft size={16} aria-hidden="true" /> My tickets</Link>;
   if (loading && !data) return <Loading />;
   if (error) return <>{back}<ErrorState error={error} /></>;
 
@@ -112,7 +112,7 @@ export default function CustomerTicket() {
           {canRate && <RateBox key={t.id} ticketId={t.id} />}
           <TicketConversation messages={thread} viewer="customer" />
           {canReply ? <ReplyBox key={t.id} ticketId={t.id} /> : (
-            <div className="card"><p className="muted">This ticket is closed. <Link to="/portal/tickets/new">Create a new ticket</Link> if you need more help.</p></div>
+            <div className="card"><p className="muted">This ticket is closed. <Link to="/app/customer/tickets/new">Create a new ticket</Link> if you need more help.</p></div>
           )}
         </div>
 

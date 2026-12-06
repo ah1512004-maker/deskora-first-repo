@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Inbox, Users, UserCog, BookOpen, Settings, CreditCard, LogOut, Menu, X, ExternalLink, Lock,
-  Bell, CircleUser, ShieldCheck,
+  LayoutDashboard, BookOpen, Settings, LogOut, Menu, X, ExternalLink, Lock, Bell, CircleUser, Globe,
 } from 'lucide-react';
 import { Logo, Avatar, Dropdown } from './ui.jsx';
 import NotificationBell from './NotificationBell.jsx';
@@ -11,7 +10,7 @@ import { useAuth, useLogout } from '../lib/auth.jsx';
 import { ThemeToggle } from '../lib/theme.jsx';
 import { getPlan, planAllows } from '../data/plans.js';
 import { ROLE_LABELS, formatDate } from '../lib/format.js';
-import { appRoleLinks } from './roleNav.js';
+import { SUPER_ADMIN_LINKS, COMPANY_ADMIN_LINKS, AGENT_LINKS, CUSTOMER_LINKS } from './roleNav.js';
 
 function SubscriptionBanner({ company, role }) {
   const isOwner = role === 'owner';
@@ -39,29 +38,29 @@ function SubscriptionBanner({ company, role }) {
 }
 
 /**
- * Side menu for each role group. Teammates: add your pages to your own group here.
+ * Side menu for each role group: the overview dashboard (Hassan), the feature
+ * pages (Anas, links in roleNav.js) and the shared pages (Ahmed).
  * `end: true` means the link is only active on that exact address.
  */
 function navFor(group, user, company) {
-  const canManage = user.role === 'owner' || user.role === 'admin';
   const kbLocked = company ? !planAllows(company.plan, 'knowledgeBase') : false;
-  const workspace = [
-    { to: '/app/tickets', label: 'Tickets', icon: Inbox },
-    { to: '/app/customers', label: 'Customers', icon: Users },
-    { to: '/app/knowledge', label: 'Knowledge base', icon: BookOpen, locked: kbLocked },
-    { to: '/app/team', label: 'Team', icon: UserCog },
-    { to: '/app/settings', label: 'Settings', icon: Settings },
-    canManage && { to: '/app/billing', label: 'Billing', icon: CreditCard },
-  ];
+  const knowledge = { to: '/app/knowledge', label: 'Knowledge base', icon: BookOpen, locked: kbLocked };
   const common = [
     { to: '/app/notifications', label: 'Notifications', icon: Bell },
     { to: '/app/profile', label: 'My profile', icon: CircleUser },
   ];
+  const companyLinks = [...COMPANY_ADMIN_LINKS];
+  companyLinks.splice(4, 0, knowledge);
   const nav = {
-    'super-admin': [{ to: '/app/super-admin', label: 'Platform', icon: ShieldCheck, end: true }, ...common],
-    'company-admin': [{ to: '/app/company-admin', label: 'Dashboard', icon: LayoutDashboard, end: true }, ...workspace, ...common],
-    agent: [{ to: '/app/agent', label: 'Dashboard', icon: LayoutDashboard, end: true }, ...workspace, ...common],
-    customer: [{ to: '/app/customer', label: 'My requests', icon: LayoutDashboard, end: true }, ...common],
+    'super-admin': [{ to: '/app/super-admin', label: 'Overview', icon: LayoutDashboard, end: true }, ...SUPER_ADMIN_LINKS, ...common],
+    'company-admin': [
+      { to: '/app/company-admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+      ...companyLinks,
+      { to: '/app/settings', label: 'Help center', icon: Globe },
+      ...common,
+    ],
+    agent: [{ to: '/app/agent', label: 'Dashboard', icon: LayoutDashboard, end: true }, ...AGENT_LINKS, knowledge, ...common],
+    customer: [{ to: '/app/customer', label: 'Dashboard', icon: LayoutDashboard, end: true }, ...CUSTOMER_LINKS, ...common],
   };
   return nav[group].filter(Boolean);
 }
@@ -79,7 +78,6 @@ export default function AppLayout() {
   const home = dashboardPath(user.role);
 
   const onLogout = useLogout();
-  const roleNav = appRoleLinks(user.role);
 
   return (
     <div className="app-shell">
@@ -100,17 +98,6 @@ export default function AppLayout() {
               {locked && <Lock size={14} className="nav-lock" aria-label="Upgrade needed" />}
             </NavLink>
           ))}
-          {roleNav && (
-            <>
-              <p className="rx-nav-heading">{roleNav.heading}</p>
-              {roleNav.links.map(({ to, label, icon: Icon, end }) => (
-                <NavLink key={to} to={to} end={end}>
-                  <Icon size={18} aria-hidden="true" />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </>
-          )}
         </nav>
         {company && (
           <a className="side-help" href={`#/help/${company.slug}`} target="_blank" rel="noreferrer">
@@ -146,7 +133,7 @@ export default function AppLayout() {
               </div>
               <Link to="/app/profile" className="menu-item"><CircleUser size={16} aria-hidden="true" /> My profile</Link>
               <Link to="/app/notifications" className="menu-item"><Bell size={16} aria-hidden="true" /> Notifications</Link>
-              {(group === 'company-admin' || group === 'agent') && <Link to="/app/settings" className="menu-item"><Settings size={16} aria-hidden="true" /> Workspace settings</Link>}
+              {group === 'company-admin' && <Link to="/app/settings" className="menu-item"><Settings size={16} aria-hidden="true" /> Workspace settings</Link>}
               <button type="button" className="menu-item danger" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> Log out</button>
             </Dropdown>
           </div>

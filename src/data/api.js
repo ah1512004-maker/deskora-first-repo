@@ -62,8 +62,8 @@ function pushNotifications(db, { type, title, body = '', link = '', companyId = 
   db.notifications ??= [];
   recipients.forEach((u) => db.notifications.push({
     id: uid('n'), userId: u.id, companyId: u.companyId ?? null, type, title, body,
-    // Customers do not use the staff ticket pages, so their links go to their dashboard.
-    link: u.role === ROLES.CUSTOMER && link.startsWith('/app/tickets') ? '/app/customer' : link,
+    // Customers do not use the staff ticket pages: their links open the same ticket in the customer area.
+    link: u.role === ROLES.CUSTOMER && link.startsWith('/app/tickets/') ? link.replace('/app/tickets/', '/app/customer/tickets/') : link,
     read: false, createdAt: now(),
   }));
   return recipients.length;
@@ -83,21 +83,21 @@ export const notifyEvents = {
   }),
   agentReplied: (db, t) => {
     const cu = customerUserOf(db, t);
-    return cu && pushNotifications(db, { type: 'ticket_reply', title: `New reply on #${t.number}`, body: t.subject, link: '/app/customer', userIds: [cu.id] });
+    return cu && pushNotifications(db, { type: 'ticket_reply', title: `New reply on #${t.number}`, body: t.subject, link: `/app/customer/tickets/${t.id}`, userIds: [cu.id] });
   },
   customerReplied: (db, t) => pushNotifications(db, t.assigneeId
     ? { type: 'ticket_reply', title: `Customer replied on #${t.number}`, body: t.subject, link: `/app/tickets/${t.id}`, userIds: [t.assigneeId] }
     : { type: 'ticket_reply', title: `Customer replied on #${t.number}`, body: t.subject, link: `/app/tickets/${t.id}`, companyId: t.companyId, roles: [ROLES.OWNER, ROLES.ADMIN] }),
   statusChanged: (db, t) => {
     const cu = customerUserOf(db, t);
-    return cu && pushNotifications(db, { type: 'ticket_status', title: `Request #${t.number} is now ${t.status}`, body: t.subject, link: '/app/customer', userIds: [cu.id] });
+    return cu && pushNotifications(db, { type: 'ticket_status', title: `Request #${t.number} is now ${t.status}`, body: t.subject, link: `/app/customer/tickets/${t.id}`, userIds: [cu.id] });
   },
   ticketRated: (db, t, score) => pushNotifications(db, {
     type: 'ticket_rating', title: `New rating: ${score} ★`, body: `Ticket #${t.number}: ${t.subject}`, link: `/app/tickets/${t.id}`,
     companyId: t.companyId, roles: [ROLES.OWNER, ROLES.ADMIN], userIds: t.assigneeId ? [t.assigneeId] : [],
   }),
   subscriptionChanged: (db, company, title, body = '') => pushNotifications(db, {
-    type: 'subscription', title, body, link: '/app/billing', companyId: company.id, roles: [ROLES.OWNER, ROLES.ADMIN],
+    type: 'subscription', title, body, link: '/app/company-admin/subscription', companyId: company.id, roles: [ROLES.OWNER, ROLES.ADMIN],
   }),
   platform: (db, title, body = '', link = '/app/super-admin') => pushNotifications(db, {
     type: 'platform', title, body, link, roles: [ROLES.SUPER_ADMIN],
@@ -160,6 +160,9 @@ export async function login(email, password) {
   const hash = await hashPassword(password);
   const user = db.users.find((u) => u.email.toLowerCase() === clean(email).toLowerCase() && u.status === 'active');
   if (!user || user.password !== hash) fail('Wrong email or password.');
+  const company = user.companyId && db.companies.find((c) => c.id === user.companyId);
+  // Simulated: a workspace suspended by the Super Admin cannot be used until it is reactivated.
+  if (company?.suspended) fail(`The ${company.name} workspace is suspended. Contact Deskora support.`);
   setSessionUserId(user.id);
   return publicUser(user);
 }
@@ -332,7 +335,7 @@ export async function listMyTickets() {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map((t) => ({
       ...t,
-      rating: db.ratings?.find((r) => r.ticketId === t.id) ?? null,
+      rating: t.rating ?? null,
       messages: db.messages.filter((m) => m.ticketId === t.id && !m.internal).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     }));
 }
@@ -346,9 +349,8 @@ export async function rateTicket(ticketId, score, comment = '') {
     const t = db.tickets.find((x) => x.id === ticketId && x.customerId === user.customerId);
     if (!t) fail('This ticket does not exist.');
     if (!['resolved', 'closed'].includes(t.status)) fail('You can rate a request once it is resolved.');
-    db.ratings ??= [];
-    db.ratings = db.ratings.filter((r) => r.ticketId !== ticketId);
-    db.ratings.push({ id: uid('r'), companyId: t.companyId, ticketId, customerId: t.customerId, agentId: t.assigneeId, score: n, comment: clean(comment), createdAt: now() });
+    // One rating per ticket, stored on the ticket (the same field the role pages read).
+    t.rating = { score: n, comment: clean(comment), createdAt: now() };
     notifyEvents.ticketRated(db, t, n);
   });
 }
@@ -356,7 +358,10 @@ export async function rateTicket(ticketId, score, comment = '') {
 /** Ratings for the logged-in staff member's company. For the Company Admin and Agent dashboards. */
 export async function listRatings() {
   const { db, company } = session();
-  return (db.ratings ?? []).filter((r) => r.companyId === company.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return db.tickets
+    .filter((t) => t.companyId === company.id && t.rating)
+    .map((t) => ({ ticketId: t.id, companyId: t.companyId, customerId: t.customerId, agentId: t.assigneeId, ...t.rating }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 /* ───────────────────────── Platform (Super Admin) ───────────────────────── */

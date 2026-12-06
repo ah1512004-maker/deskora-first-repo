@@ -58,7 +58,7 @@ export default function Payments() {
               {data.invoices.map((i) => (
                 <tr key={i.id}>
                   <td>{i.number}</td>
-                  <td data-label="Company"><Link to={`/platform/companies/${i.companyId}`}>{i.companyName}</Link></td>
+                  <td data-label="Company"><Link to={`/app/super-admin/companies/${i.companyId}`}>{i.companyName}</Link></td>
                   <td data-label="Plan">{i.planName}</td>
                   <td data-label="Date" className="nowrap">{formatDate(i.date)}</td>
                   <td data-label="Amount" className="num">{formatTL(i.amount)}</td>

@@ -16,7 +16,7 @@ export default function CompanyDetails() {
   const reactivate = useAction(() => setCompanySuspended(id, false));
   const decide = useAction((requestId, approve) => decidePlanRequest(requestId, approve));
 
-  const back = <Link to="/platform/companies" className="back-link"><ArrowLeft size={16} aria-hidden="true" /> Companies</Link>;
+  const back = <Link to="/app/super-admin/companies" className="back-link"><ArrowLeft size={16} aria-hidden="true" /> Companies</Link>;
   if (loading) return <Loading />;
   if (error) return <>{back}<ErrorState error={error} /></>;
 

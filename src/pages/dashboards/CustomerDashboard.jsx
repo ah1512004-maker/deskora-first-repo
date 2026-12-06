@@ -1,16 +1,19 @@
-// TEAM: Customer dashboard. Temporary placeholder: replace this whole file.
-// Route: /app/customer (role 'customer'). See INTEGRATION_GUIDE.md.
-import DashboardPlaceholder from '../../components/DashboardPlaceholder.jsx';
-import { useDocumentTitle } from '../../lib/hooks.js';
+// Customer area: /app/customer/* (role 'customer').
+// Dashboard: Hassan (pages/customer/CustomerDashboard.jsx). Ticket pages: Anas (pages/customer/*).
+import { Routes, Route, Navigate } from 'react-router-dom';
+import CustomerOverview from '../customer/CustomerDashboard.jsx';
+import CustomerMyTickets from '../customer/CustomerTickets.jsx';
+import CustomerCreateTicket from '../customer/CreateTicket.jsx';
+import CustomerTicket from '../customer/CustomerTicket.jsx';
 
 export default function CustomerDashboard() {
-  useDocumentTitle('My requests');
   return (
-    <DashboardPlaceholder
-      title="My requests"
-      subtitle="Follow your support requests."
-      file="src/pages/dashboards/CustomerDashboard.jsx"
-      ready={['listMyTickets()', 'rateTicket(ticketId, score, comment)', 'submitHelpRequest(slug, …)', 'replyToHelpRequest(slug, number, email, body)']}
-    />
+    <Routes>
+      <Route index element={<CustomerOverview />} />
+      <Route path="tickets" element={<CustomerMyTickets />} />
+      <Route path="tickets/new" element={<CustomerCreateTicket />} />
+      <Route path="tickets/:id" element={<CustomerTicket />} />
+      <Route path="*" element={<Navigate to="/app/customer" replace />} />
+    </Routes>
   );
 }
