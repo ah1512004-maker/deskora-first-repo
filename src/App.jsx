@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import {
   RequireAuth, RequireRole, RequireGroup, DashboardRedirect,
 } from './lib/auth.jsx';
@@ -35,6 +35,21 @@ import KnowledgeBase from './pages/app/KnowledgeBase.jsx';
 import ArticleEditor from './pages/app/ArticleEditor.jsx';
 import Settings from './pages/app/Settings.jsx';
 import Billing from './pages/app/Billing.jsx';
+
+import AdminLayout from './components/AdminLayout.jsx';
+import AdminDashboard from './pages/admin/AdminDashboard.jsx';
+import CompaniesManagement from './pages/admin/CompaniesManagement.jsx';
+import SubscriptionPlans from './pages/admin/SubscriptionPlans.jsx';
+import PlatformUsers from './pages/admin/PlatformUsers.jsx';
+import PaymentsRevenue from './pages/admin/PaymentsRevenue.jsx';
+import PlatformSettings from './pages/admin/PlatformSettings.jsx';
+
+import CompanyLayout, { COMPANY_LINKS } from './pages/company/CompanyLayout.jsx';
+import CompanyDashboard from './pages/company/CompanyDashboard.jsx';
+import AgentLayout, { AGENT_LINKS } from './pages/agent/AgentLayout.jsx';
+import AgentOverview from './pages/agent/AgentDashboard.jsx';
+import CustomerOverview from './pages/customer/CustomerDashboard.jsx';
+import ComingSoon from './pages/shared/ComingSoon.jsx';
 
 import HelpCenter from './pages/portal/HelpCenter.jsx';
 import HelpArticle from './pages/portal/HelpArticle.jsx';
@@ -93,6 +108,34 @@ export default function App() {
           <Route path="billing" element={<RequireRole roles={['owner', 'admin']}><Billing /></RequireRole>} />
           <Route path="*" element={<DashboardRedirect />} />
         </Route>
+
+        {/* Super Admin dashboard (UI only for now, no login check yet) */}
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="companies" element={<CompaniesManagement />} />
+          <Route path="plans" element={<SubscriptionPlans />} />
+          <Route path="users" element={<PlatformUsers />} />
+          <Route path="payments" element={<PaymentsRevenue />} />
+          <Route path="settings" element={<PlatformSettings />} />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
+        </Route>
+
+        {/* Company Admin, Support Agent and Customer dashboards (UI only, overview pages built so far) */}
+        <Route path="/company" element={<CompanyLayout />}>
+          <Route index element={<CompanyDashboard />} />
+          {COMPANY_LINKS.slice(1).map((l) => (
+            <Route key={l.to} path={l.to.split('/').pop()} element={<ComingSoon title={l.title} back="/company" />} />
+          ))}
+          <Route path="*" element={<Navigate to="/company" replace />} />
+        </Route>
+        <Route path="/agent" element={<AgentLayout />}>
+          <Route index element={<AgentOverview />} />
+          {AGENT_LINKS.slice(1).map((l) => (
+            <Route key={l.to} path={l.to.split('/').pop()} element={<ComingSoon title={l.title} back="/agent" />} />
+          ))}
+          <Route path="*" element={<Navigate to="/agent" replace />} />
+        </Route>
+        <Route path="/customer" element={<CustomerOverview />} />
 
         <Route path="/help/:slug" element={<HelpCenter />} />
         <Route path="/help/:slug/articles/:articleId" element={<HelpArticle />} />
