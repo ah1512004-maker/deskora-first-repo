@@ -5,6 +5,104 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Deskora designs calm, ergonomic desks and workspace accessories for people who do focused work.">
   <title>Deskora · Workspaces built for focus</title>
+  <style>
+    :root {
+      --ink: #1e2a3a;
+      --ink-soft: #4a5668;
+      --oak: #c98b4e;
+      --oak-dark: #a96d34;
+      --cream: #f7f3ee;
+      --white: #ffffff;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(30, 42, 58, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--cream);
+      line-height: 1.6;
+    }
+
+    header {
+      padding: 1.25rem 5%;
+      background: var(--white);
+      border-bottom: 1px solid rgba(30, 42, 58, 0.08);
+    }
+
+    .logo {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+    }
+
+    .logo::first-letter { color: var(--oak); }
+
+    section { padding: 4.5rem 5%; }
+
+    .hero {
+      text-align: center;
+      color: var(--white);
+      background: linear-gradient(135deg, var(--ink) 0%, #2f4058 60%, var(--oak-dark) 140%);
+      padding: 6rem 5%;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      line-height: 1.15;
+      max-width: 14ch;
+      margin: 0 auto 1rem;
+    }
+
+    .tagline {
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      max-width: 40rem;
+      margin: 0 auto;
+      opacity: 0.9;
+    }
+
+    h2 {
+      font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+
+    .about { max-width: 960px; margin: 0 auto; }
+
+    .about > p {
+      text-align: center;
+      color: var(--ink-soft);
+      max-width: 42rem;
+      margin: 0 auto 2.5rem;
+    }
+
+    .about ul {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.25rem;
+    }
+
+    .about li {
+      background: var(--white);
+      padding: 1.5rem;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--oak);
+      color: var(--ink-soft);
+    }
+
+    .about li strong { display: block; color: var(--ink); margin-bottom: 0.35rem; }
+
+    @media (max-width: 768px) {
+      section { padding: 3.5rem 6%; }
+      .hero { padding: 4.5rem 6%; }
+      .about ul { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
   <header>
@@ -21,9 +119,9 @@
       <h2>Why Deskora?</h2>
       <p>We design every piece around three ideas: comfort for long sessions, clean lines that calm a busy room, and materials that last for years.</p>
       <ul>
-        <li><strong>Ergonomic by default</strong> — heights and angles that fit your body.</li>
-        <li><strong>Minimal and tidy</strong> — built-in cable management keeps the surface clear.</li>
-        <li><strong>Made to last</strong> — solid wood tops and steel frames.</li>
+        <li><strong>Ergonomic by default</strong> Heights and angles that fit your body.</li>
+        <li><strong>Minimal and tidy</strong> Built-in cable management keeps the surface clear.</li>
+        <li><strong>Made to last</strong> Solid wood tops and steel frames.</li>
       </ul>
     </section>
   </main>
