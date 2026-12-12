@@ -2,7 +2,9 @@
 
 Users and roles, ticket channels, and what exists now in Deskora (a frontend-only help desk prototype: all data is simulated in the browser). For commands, Git rules and code architecture, see `CLAUDE.md`. For API and data-model details, see `INTEGRATION_GUIDE.md`.
 
-## Users and roles
+## Users and channels
+
+### Users and roles
 
 Each user has `user.role`. Five role values map to **four role groups**, each with its own dashboard. Always use the constants and helpers in `src/data/roles.js` (`ROLES`, `ROLE_GROUPS`, `roleGroup()`, `dashboardPath()`, `isStaff()`) instead of typing the strings.
 
@@ -26,7 +28,7 @@ Rules enforced in the code:
 - **Plan gating** (`data/plans.js` `planAllows`): the knowledge base and reports are locked on lower plans. The plan also caps the number of agent seats.
 - **Notifications** are per user. Types are listed in `NOTIFICATION_TYPES` (`roles.js`), and users can switch each type off in My profile. Inside `mutate`, use the ready-made `notifyEvents.*` helpers in `api.js`; from pages, use `emitNotification()`.
 
-## Ticket channels
+### Ticket channels
 
 Every ticket has `channel`: `'email' | 'portal' | 'chat'`. The display labels in `lib/format.js` `CHANNEL_LABELS` are Email, Help center and Chat. It records where the request came from and is shown on ticket lists and ticket pages ("via Help center"):
 - `portal`: created by a customer in their dashboard (`customerApi.createRequest`) or through the public help center form (`/help/:slug`).
