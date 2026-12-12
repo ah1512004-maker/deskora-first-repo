@@ -2,6 +2,8 @@
 
 Instructions for AI coding agents (and new teammates) working on this repository.
 
+Section authors: 1 and 5 by Anas, 2 and 3 by Hassan, 4, 6 and 7 by Ahmed (each written on their own branch and merged through `integration`).
+
 ## 1. Product
 
 Deskora is a SaaS help desk. A company uses it to answer its customers' support tickets as a team.
@@ -28,9 +30,9 @@ Each user has `user.role`. Five role values map to **four role groups**, each wi
 Rules enforced in the code:
 - **Route guards** (`lib/auth.jsx`): `RequireAuth`, then `RequireGroup(groups)` or `RequireRole(roles)`. A user who opens another role's page is sent to their own dashboard. `/app` redirects through `DashboardRedirect`. Staff pages (`/app/tickets*`, `/app/knowledge*`) allow `company-admin` and `agent`. `/app/settings` is company-admin only. `/app/billing` allows `owner` and `admin`.
 - **Data guards**: every API function resolves the session, checks the role, and only reads or writes that user's company (simulated company isolation). Customers never see internal notes. A super admin uses `session(readDb(), [ROLES.SUPER_ADMIN])` or `platformSession()`.
-- **Owner vs admin**: both are company admins, but only the `owner` can change billing. The owner always has every permission.
+- **Owner vs admin**: both are company admins, but only the `owner` can change the plan, card or subscription on the Billing page (`api.js` `requireRole(user, ['owner'])`).
 - **Per-company permissions** (Company Admin → Roles & permissions, `companyApi.js`):
-  - Each company toggles `PERMISSIONS` keys for `admin` and `agent`, stored in `company.permissions`.
+  - Each company toggles `PERMISSIONS` keys for `admin` and `agent`, stored in `company.permissions`. They are saved and shown, but the route and data guards above do not read them yet.
   - The keys are `tickets.viewAll`, `tickets.reply`, `tickets.notes`, `tickets.status`, `tickets.assign`, `customers.manage`, `team.manage`, `reports.view`, `billing.manage`, `settings.manage` and `roles.manage`.
   - Agents default to view, reply, notes and status.
   - `LOCKED_PERMISSIONS` keeps `roles.manage` and `team.manage` always on for admins, so a company can't lock itself out.
@@ -40,10 +42,16 @@ Rules enforced in the code:
 
 ### Ticket channels
 
-Every ticket has `channel`: `'email' | 'portal' | 'chat'`. The display labels in `lib/format.js` `CHANNEL_LABELS` are Email, Help center and Chat. It records where the request came from and is shown on ticket lists and ticket pages ("via Help center"):
-- `portal`: created by a customer in their dashboard (`customerApi.createRequest`) or through the public help center form (`/help/:slug`).
-- `email`: created by staff on the New ticket form (`api.createTicket`), plus the welcome ticket.
+Every ticket has `channel`: `'email' | 'portal' | 'chat'`. The display labels in `lib/format.js` `CHANNEL_LABELS` are Email, Help center and Chat. It records where the request came from and is shown on ticket lists and ticket pages ("via Help center").
+
+Implemented (working in the browser):
+- `portal`: created by a logged-in customer in their dashboard (`customerApi.createRequest`), or by anyone through the **public help center form** at `/help/:slug` (`api.submitHelpRequest`). On the same page a visitor can look up a request by number and email and reply to it (`lookupHelpRequest`, `replyToHelpRequest`).
+- The **customer ticket system**: customers follow their tickets, reply and rate them at `/app/customer/tickets`; staff answer at `/app/tickets/:id`.
+
+Simulated only (a label, no real channel):
+- `email`: set on tickets that staff create on the New ticket form (`api.createTicket`) and on the welcome ticket. No email is received or sent; password-reset and invitation "emails" are shown on screen instead.
 - `chat`: appears only in seeded demo tickets (`roleData.js`). There is no live chat feature.
+- **WhatsApp** is not implemented: there is no WhatsApp channel, code or integration.
 
 Ticket statuses are `open`, `pending` (waiting on the customer), `resolved` and `closed`. Priorities are `low`, `medium`, `high` and `urgent`. Customers can reply until a ticket is `closed` and can rate a `resolved` or `closed` ticket once (1–5 stars). Ratings feed the CSAT numbers on the dashboards.
 
@@ -132,7 +140,7 @@ src/pages/            Pages, grouped by area (marketing, dashboards, admin, comp
 | Support Agent (`agent`) | `/app/agent/*` | `AgentDashboard.jsx` | `pages/agent/AgentDashboard.jsx` | `pages/agent/*` |
 | Customer (`customer`) | `/app/customer/*` | `CustomerDashboard.jsx` | `pages/customer/CustomerDashboard.jsx` | `pages/customer/*` |
 
-- Shared pages: `/app/profile`, `/app/notifications` (all roles); `/app/tickets/:id` (staff ticket page), `/app/tickets/new`, `/app/knowledge` (company admins and agents); `/app/settings`, `/app/billing` (company admins).
+- Shared pages (all roles): `/app/profile`, `/app/notifications`. Who may open which page: see "Route guards" in section 2.
 - Old team addresses (`/admin`, `/company`, `/agent`, `/customer`, `/platform`, `/portal`) redirect to the `/app/...` pages.
 
 ## 5. How to Run & Test
@@ -141,7 +149,7 @@ src/pages/            Pages, grouped by area (marketing, dashboards, admin, comp
 
 **Run it for coding:**
 
-1. Install Node.js 18 or newer.
+1. Install Node.js 20.19+ (20.x) or 22.12 or newer (required by Vite 8 in `package-lock.json`: `^20.19.0 || >=22.12.0`).
 2. In the repo root, run `npm install` (once, and again when `package.json` changes).
 3. Run `npm run dev` and open http://localhost:5173. The page reloads on every save. Addresses use a `#`, for example `http://localhost:5173/#/roles`.
 
@@ -154,7 +162,7 @@ Log in with the 4 demo account buttons on the Login page, or open #/roles to pic
 1. Log in as each of the 4 roles and check that the role's dashboard opens and the pages you changed work.
 2. Keep the browser console open (`F12` → **Console**). Any red error names the file and line.
 3. All roles share one demo database, so a ticket created by the Customer should also appear for the Company Admin and the Agent.
-4. If the data looks old or broken, log in as Company Admin and go to **Settings → Reset all data**. Or clear it in the browser: `F12` → Application → Local Storage.
+4. If the data looks old or broken, log in as Company Admin and open **Help center** in the side menu (`/app/settings`) and click **Reset all data**. Or clear it in the browser: `F12` → Application → Local Storage.
 
 ## 6. Team Workflow
 
