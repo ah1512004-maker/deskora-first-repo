@@ -4,6 +4,14 @@ Instructions for AI coding agents (and new teammates) working on this repository
 
 ## 1. Product
 
+Deskora is a SaaS help desk. A company uses it to answer its customers' support tickets as a team.
+
+- **Problem it solves:** support requests are hard to track. Deskora puts every customer question in one ticket list, so a team can assign, answer and follow up on each ticket.
+- **Who buys it:** companies. They sign up, choose a paid plan and pay for it.
+- **Who uses it:** 4 roles: Super Admin, Company Admin, Support Agent, Customer (details in section 2).
+
+This repo is a **frontend prototype** (a course project). There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only.
+
 ## 2. Users & Channels
 
 ### Users and roles
@@ -128,6 +136,25 @@ src/pages/            Pages, grouped by area (marketing, dashboards, admin, comp
 - Old team addresses (`/admin`, `/company`, `/agent`, `/customer`, `/platform`, `/portal`) redirect to the `/app/...` pages.
 
 ## 5. How to Run & Test
+
+**See the app without installing anything:** open `view/index.html` in a browser (double-click it). It holds the latest build of the current branch. The `index.html` in the root is only Vite's start file and shows a blank page.
+
+**Run it for coding:**
+
+1. Install Node.js 18 or newer.
+2. In the repo root, run `npm install` (once, and again when `package.json` changes).
+3. Run `npm run dev` and open http://localhost:5173. The page reloads on every save. Addresses use a `#`, for example `http://localhost:5173/#/roles`.
+
+**Before every commit:** run `npm run build`. It rebuilds `view/index.html` from `src`, so teammates can review the work with a double-click. Never edit `view/index.html` by hand.
+
+Log in with the 4 demo account buttons on the Login page, or open #/roles to pick a role without a password.
+
+**How to test:** there are no automatic tests yet. Test by hand:
+
+1. Log in as each of the 4 roles and check that the role's dashboard opens and the pages you changed work.
+2. Keep the browser console open (`F12` → **Console**). Any red error names the file and line.
+3. All roles share one demo database, so a ticket created by the Customer should also appear for the Company Admin and the Agent.
+4. If the data looks old or broken, log in as Company Admin and go to **Settings → Reset all data**. Or clear it in the browser: `F12` → Application → Local Storage.
 
 ## 6. Team Workflow
 
