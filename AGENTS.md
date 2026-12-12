@@ -8,11 +8,7 @@ Deskora is a SaaS help desk. A company uses it to answer its customers' support 
 
 - **Problem it solves:** support requests are hard to track. Deskora puts every customer question in one ticket list, so a team can assign, answer and follow up on each ticket.
 - **Who buys it:** companies. They sign up, choose a paid plan and pay for it.
-- **Who uses it:**
-  - **Company Admin:** the company owner. Runs the team, the settings and the billing.
-  - **Support Agent:** an employee who answers tickets.
-  - **Customer:** a person with a problem. Opens tickets and reads the help center.
-  - **Super Admin:** the Deskora team. Manages all companies, plans and payments on the platform.
+- **Who uses it:** 4 roles: Super Admin, Company Admin, Support Agent, Customer (details in section 2).
 
 This repo is a **frontend prototype** (a course project). There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only.
 
@@ -34,16 +30,7 @@ This repo is a **frontend prototype** (a course project). There is no backend or
 
 **Before every commit:** run `npm run build`. It rebuilds `view/index.html` from `src`, so teammates can review the work with a double-click. Never edit `view/index.html` by hand.
 
-**Demo logins** (password `demo1234` for all, or click the buttons on the Login page):
-
-| Role | Email |
-|---|---|
-| Super Admin | `super@deskora.app` |
-| Company Admin | `demo@deskora.app` |
-| Support Agent | `lena@acmecloud.example` |
-| Customer | `jordan@northwind.example` |
-
-**`#/roles` page:** pick one of the 4 demo accounts without typing a password.
+Log in with the 4 demo account buttons on the Login page, or open #/roles to pick a role without a password.
 
 **How to test:** there are no automatic tests yet. Test by hand:
 
