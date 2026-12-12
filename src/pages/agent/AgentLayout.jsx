@@ -1,5 +1,5 @@
 import { LayoutDashboard, Inbox, Clock, CircleCheck, BookOpen, User } from 'lucide-react';
-import RoleLayout from '../../components/RoleLayout.jsx';
+import RoleLayout from '../../components/DashboardRoleLayout.jsx';
 import { AGENT } from '../../data/roleMock.js';
 
 // Side menu for the Support Agent dashboard (/agent):

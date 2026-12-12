@@ -7,6 +7,7 @@ import {
   readDb, mutate, uid, hashPassword, getSessionUserId, setSessionUserId,
 } from './store.js';
 import { getPlan, planAllows, periodTotal, TRIAL_DAYS } from './plans.js';
+import { ROLES, STAFF_ROLES, NOTIFICATION_TYPES, defaultPrefs } from './roles.js';
 
 const DAY = 86_400_000;
 
@@ -27,13 +28,81 @@ function slugify(name) {
   return clean(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'company';
 }
 
-/** The logged-in user and their company, or an error. */
-function session(db = readDb()) {
+/**
+ * The logged-in user and their company, or an error.
+ * By default only company staff (owner, admin, agent) may call workspace
+ * functions. This is a simulation of access control, not real security.
+ */
+function session(db = readDb(), roles = STAFF_ROLES) {
   const user = db.users.find((u) => u.id === getSessionUserId() && u.status === 'active');
   if (!user) fail('Please log in again.');
-  const company = db.companies.find((c) => c.id === user.companyId);
+  if (roles && !roles.includes(user.role)) fail('You do not have permission to do that.');
+  const company = db.companies.find((c) => c.id === user.companyId) ?? null;
   return { db, user, company };
 }
+
+/** Any logged-in user, whatever the role (profile, notifications…). */
+function anySession(db = readDb()) {
+  return session(db, null);
+}
+
+/* ───────────────────────── Notifications (internal) ───────────────────────── */
+
+/**
+ * Creates notifications inside a mutate() call.
+ * Recipients: `userIds`, and/or every active user of `companyId` whose role is in `roles`
+ * (super admins are matched without a company). Users who switched the type off are skipped,
+ * and so is `exceptUserId` (the person who caused the event).
+ */
+function pushNotifications(db, { type, title, body = '', link = '', companyId = null, roles = [], userIds = [], exceptUserId = null }) {
+  const recipients = db.users.filter((u) => u.status === 'active'
+    && u.id !== exceptUserId
+    && (userIds.includes(u.id) || (roles.includes(u.role) && (u.role === ROLES.SUPER_ADMIN || u.companyId === companyId)))
+    && u.prefs?.notifications?.[type] !== false);
+  db.notifications ??= [];
+  recipients.forEach((u) => db.notifications.push({
+    id: uid('n'), userId: u.id, companyId: u.companyId ?? null, type, title, body,
+    // Customers do not use the staff ticket pages: their links open the same ticket in the customer area.
+    link: u.role === ROLES.CUSTOMER && link.startsWith('/app/tickets/') ? link.replace('/app/tickets/', '/app/customer/tickets/') : link,
+    read: false, createdAt: now(),
+  }));
+  return recipients.length;
+}
+
+const customerUserOf = (db, ticket) => db.users.find((u) => u.role === ROLES.CUSTOMER && u.customerId === ticket.customerId && u.status === 'active');
+
+// Ready-made events. Call them inside mutate((db) => …) when you add new features.
+export const notifyEvents = {
+  newTicket: (db, t, exceptUserId) => pushNotifications(db, {
+    type: 'new_ticket', title: `New ticket #${t.number}`, body: t.subject, link: `/app/tickets/${t.id}`,
+    companyId: t.companyId, roles: STAFF_ROLES, exceptUserId,
+  }),
+  ticketAssigned: (db, t, exceptUserId) => t.assigneeId && pushNotifications(db, {
+    type: 'ticket_assigned', title: `Ticket #${t.number} assigned to you`, body: t.subject, link: `/app/tickets/${t.id}`,
+    userIds: [t.assigneeId], exceptUserId,
+  }),
+  agentReplied: (db, t) => {
+    const cu = customerUserOf(db, t);
+    return cu && pushNotifications(db, { type: 'ticket_reply', title: `New reply on #${t.number}`, body: t.subject, link: `/app/customer/tickets/${t.id}`, userIds: [cu.id] });
+  },
+  customerReplied: (db, t) => pushNotifications(db, t.assigneeId
+    ? { type: 'ticket_reply', title: `Customer replied on #${t.number}`, body: t.subject, link: `/app/tickets/${t.id}`, userIds: [t.assigneeId] }
+    : { type: 'ticket_reply', title: `Customer replied on #${t.number}`, body: t.subject, link: `/app/tickets/${t.id}`, companyId: t.companyId, roles: [ROLES.OWNER, ROLES.ADMIN] }),
+  statusChanged: (db, t) => {
+    const cu = customerUserOf(db, t);
+    return cu && pushNotifications(db, { type: 'ticket_status', title: `Request #${t.number} is now ${t.status}`, body: t.subject, link: `/app/customer/tickets/${t.id}`, userIds: [cu.id] });
+  },
+  ticketRated: (db, t, score) => pushNotifications(db, {
+    type: 'ticket_rating', title: `New rating: ${score} ★`, body: `Ticket #${t.number}: ${t.subject}`, link: `/app/tickets/${t.id}`,
+    companyId: t.companyId, roles: [ROLES.OWNER, ROLES.ADMIN], userIds: t.assigneeId ? [t.assigneeId] : [],
+  }),
+  subscriptionChanged: (db, company, title, body = '') => pushNotifications(db, {
+    type: 'subscription', title, body, link: '/app/company-admin/subscription', companyId: company.id, roles: [ROLES.OWNER, ROLES.ADMIN],
+  }),
+  platform: (db, title, body = '', link = '/app/super-admin') => pushNotifications(db, {
+    type: 'platform', title, body, link, roles: [ROLES.SUPER_ADMIN],
+  }),
+};
 
 function requireRole(user, roles) {
   if (!roles.includes(user.role)) fail('You do not have permission to do that.');
@@ -44,7 +113,7 @@ function requireFeature(company, feature) {
 }
 
 function seatsUsed(db, companyId) {
-  return db.users.filter((u) => u.companyId === companyId && u.status !== 'removed').length;
+  return db.users.filter((u) => u.companyId === companyId && u.status !== 'removed' && STAFF_ROLES.includes(u.role)).length;
 }
 
 function validateCard(card) {
@@ -91,6 +160,9 @@ export async function login(email, password) {
   const hash = await hashPassword(password);
   const user = db.users.find((u) => u.email.toLowerCase() === clean(email).toLowerCase() && u.status === 'active');
   if (!user || user.password !== hash) fail('Wrong email or password.');
+  const company = user.companyId && db.companies.find((c) => c.id === user.companyId);
+  // Simulated: a workspace suspended by the Super Admin cannot be used until it is reactivated.
+  if (company?.suspended) fail(`The ${company.name} workspace is suspended. Contact Deskora support.`);
   setSessionUserId(user.id);
   return publicUser(user);
 }
@@ -138,10 +210,12 @@ export async function signup({ name, email, password, companyName, plan, cycle, 
       role: 'owner',
       status: 'active',
       color: '#7c3aed',
+      prefs: defaultPrefs(),
       createdAt: now(),
     };
     db.companies.push(company);
     db.users.push(owner);
+    notifyEvents.platform(db, 'New company signed up', `${company.name} started a trial of ${getPlan(company.plan).name}.`);
     // A welcome ticket so the inbox is not empty on day one.
     const customer = { id: uid('c'), companyId: company.id, name: 'Deskora Team', email: 'hello@deskora.app', org: 'Deskora', createdAt: now() };
     db.customers.push(customer);
@@ -162,20 +236,196 @@ export async function signup({ name, email, password, companyName, plan, cycle, 
 }
 
 export async function changePassword(current, next) {
-  const { user } = session();
+  const { user } = anySession();
   if ((await hashPassword(current)) !== user.password) fail('Your current password is not correct.');
   if (String(next ?? '').length < 8) fail('Use a new password with at least 8 characters.');
   const hash = await hashPassword(next);
   mutate((db) => { db.users.find((u) => u.id === user.id).password = hash; });
 }
 
-export async function updateProfile({ name, email }) {
-  const { user } = session();
+export async function updateProfile({ name, email, color }) {
+  const { user } = anySession();
   if (!clean(name)) fail('Enter your name.');
   if (!isEmail(clean(email))) fail('Enter a valid email.');
   mutate((db) => {
     if (db.users.some((u) => u.id !== user.id && u.status !== 'removed' && u.email.toLowerCase() === clean(email).toLowerCase())) fail('Another account uses this email.');
-    Object.assign(db.users.find((u) => u.id === user.id), { name: clean(name), email: clean(email) });
+    const u = db.users.find((x) => x.id === user.id);
+    Object.assign(u, { name: clean(name), email: clean(email) });
+    if (color) u.color = color;
+    // Keep the linked customer record in step for customer accounts.
+    const c = u.customerId && db.customers.find((x) => x.id === u.customerId);
+    if (c) Object.assign(c, { name: u.name, email: u.email });
+  });
+}
+
+/** Saves the user's preferences (notification types, digest, language, time zone). */
+export async function updatePreferences(patch) {
+  const { user } = anySession();
+  mutate((db) => {
+    const u = db.users.find((x) => x.id === user.id);
+    const prefs = { ...defaultPrefs(), ...u.prefs, ...patch };
+    prefs.notifications = { ...defaultPrefs().notifications, ...u.prefs?.notifications, ...patch.notifications };
+    u.prefs = prefs;
+  });
+}
+
+/* ───────────────────────── Password reset (simulated) ───────────────────────── */
+
+/**
+ * Starts a password reset. A real app would email the link. Here the link is
+ * returned so the demo can show it on screen. Unknown emails get the same
+ * message so the page does not reveal who has an account.
+ */
+export async function requestPasswordReset(email) {
+  if (!isEmail(clean(email))) fail('Enter a valid email.');
+  return mutate((db) => {
+    const user = db.users.find((u) => u.email.toLowerCase() === clean(email).toLowerCase() && u.status === 'active');
+    if (!user) return { token: null };
+    const token = uid('reset');
+    db.passwordResets ??= [];
+    db.passwordResets.push({ token, userId: user.id, expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(), used: false });
+    return { token };
+  });
+}
+
+export async function resetPassword(token, password) {
+  if (String(password ?? '').length < 8) fail('Use a password with at least 8 characters.');
+  const hash = await hashPassword(password);
+  mutate((db) => {
+    const r = db.passwordResets?.find((x) => x.token === token);
+    if (!r || r.used || new Date(r.expiresAt) < new Date()) fail('This reset link is invalid or has expired. Ask for a new one.');
+    db.users.find((u) => u.id === r.userId).password = hash;
+    r.used = true;
+  });
+}
+
+/* ───────────────────────── Customer accounts ───────────────────────── */
+
+/** Companies a customer can register with (for the sign-up form). */
+export async function listPublicCompanies() {
+  return readDb().companies.map((c) => ({ name: c.name, slug: c.slug }));
+}
+
+/** A customer creates a login for one company's help center, then is logged in. */
+export async function registerCustomer({ name, email, password, companySlug }) {
+  if (!clean(name)) fail('Enter your name.');
+  if (!isEmail(clean(email))) fail('Enter a valid email.');
+  if (String(password ?? '').length < 8) fail('Use a password with at least 8 characters.');
+  const hash = await hashPassword(password);
+  const user = mutate((db) => {
+    const company = companyBySlug(db, companySlug);
+    if (db.users.some((u) => u.status !== 'removed' && u.email.toLowerCase() === clean(email).toLowerCase())) fail('An account with this email already exists. Try logging in.');
+    const customer = findOrCreateCustomer(db, company.id, name, email);
+    const u = {
+      id: uid('u'), companyId: company.id, customerId: customer.id, name: clean(name), email: clean(email), password: hash,
+      role: ROLES.CUSTOMER, status: 'active', color: '#0f766e', prefs: defaultPrefs(), createdAt: now(),
+    };
+    db.users.push(u);
+    return u;
+  });
+  setSessionUserId(user.id);
+  return publicUser(user);
+}
+
+/** The logged-in customer's own tickets (never internal notes). For the Customer dashboard. */
+export async function listMyTickets() {
+  const { db, user } = session(readDb(), [ROLES.CUSTOMER]);
+  return db.tickets
+    .filter((t) => t.customerId === user.customerId)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .map((t) => ({
+      ...t,
+      rating: t.rating ?? null,
+      messages: db.messages.filter((m) => m.ticketId === t.id && !m.internal).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    }));
+}
+
+/** A customer rates a resolved or closed ticket from 1 to 5. */
+export async function rateTicket(ticketId, score, comment = '') {
+  const { user } = session(readDb(), [ROLES.CUSTOMER]);
+  const n = Number(score);
+  if (!(n >= 1 && n <= 5)) fail('Pick a rating from 1 to 5.');
+  mutate((db) => {
+    const t = db.tickets.find((x) => x.id === ticketId && x.customerId === user.customerId);
+    if (!t) fail('This ticket does not exist.');
+    if (!['resolved', 'closed'].includes(t.status)) fail('You can rate a request once it is resolved.');
+    // One rating per ticket, stored on the ticket (the same field the role pages read).
+    t.rating = { score: n, comment: clean(comment), createdAt: now() };
+    notifyEvents.ticketRated(db, t, n);
+  });
+}
+
+/** Ratings for the logged-in staff member's company. For the Company Admin and Agent dashboards. */
+export async function listRatings() {
+  const { db, company } = session();
+  return db.tickets
+    .filter((t) => t.companyId === company.id && t.rating)
+    .map((t) => ({ ticketId: t.id, companyId: t.companyId, customerId: t.customerId, agentId: t.assigneeId, ...t.rating }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/* ───────────────────────── Platform (Super Admin) ───────────────────────── */
+
+/** Every company on the platform with simple counts. For the Super Admin dashboard. */
+export async function listPlatformCompanies() {
+  const { db } = session(readDb(), [ROLES.SUPER_ADMIN]);
+  return db.companies.map((c) => ({
+    id: c.id, name: c.name, slug: c.slug, plan: c.plan, cycle: c.cycle, status: c.status, createdAt: c.createdAt,
+    members: db.users.filter((u) => u.companyId === c.id && STAFF_ROLES.includes(u.role) && u.status === 'active').length,
+    customers: db.customers.filter((x) => x.companyId === c.id).length,
+    tickets: db.tickets.filter((t) => t.companyId === c.id).length,
+  }));
+}
+
+/* ───────────────────────── Notifications ───────────────────────── */
+
+/** The logged-in user's notifications, newest first. Every role can call this. */
+export async function listNotifications({ unreadOnly = false } = {}) {
+  const { db, user } = anySession();
+  return (db.notifications ?? [])
+    .filter((n) => n.userId === user.id && (!unreadOnly || !n.read))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function markNotificationRead(id, read = true) {
+  const { user } = anySession();
+  mutate((db) => { const n = db.notifications.find((x) => x.id === id && x.userId === user.id); if (n) n.read = read; });
+}
+
+export async function markAllNotificationsRead() {
+  const { user } = anySession();
+  mutate((db) => db.notifications.forEach((n) => { if (n.userId === user.id) n.read = true; }));
+}
+
+export async function deleteNotification(id) {
+  const { user } = anySession();
+  mutate((db) => { db.notifications = db.notifications.filter((n) => !(n.id === id && n.userId === user.id)); });
+}
+
+export async function clearNotifications() {
+  const { user } = anySession();
+  mutate((db) => { db.notifications = db.notifications.filter((n) => n.userId !== user.id); });
+}
+
+/**
+ * Sends a notification from any page (for teammates' features).
+ * Example: emitNotification({ type: 'ticket_status', title: 'Ticket closed', userIds: ['u_lena'] })
+ */
+export async function emitNotification(options) {
+  anySession();
+  if (!NOTIFICATION_TYPES[options.type]) fail(`Unknown notification type "${options.type}".`);
+  return mutate((db) => pushNotifications(db, options));
+}
+
+/** Simulated contact form on the public website. Saved locally and shown to super admins. */
+export async function submitContactMessage({ name, email, company, message }) {
+  if (!clean(name)) fail('Enter your name.');
+  if (!isEmail(clean(email))) fail('Enter a valid email.');
+  if (clean(message).length < 10) fail('Write a message of at least 10 characters.');
+  mutate((db) => {
+    db.contactMessages ??= [];
+    db.contactMessages.push({ id: uid('msg'), name: clean(name), email: clean(email), company: clean(company), message: clean(message), createdAt: now() });
+    notifyEvents.platform(db, `Contact form: ${clean(name)}`, clean(message).slice(0, 120));
   });
 }
 
@@ -280,7 +530,7 @@ function findOrCreateCustomer(db, companyId, name, email) {
 }
 
 export async function createTicket({ subject, body, customerName, customerEmail, priority = 'medium', assigneeId = null, tags = [] }) {
-  const { company } = session();
+  const { user, company } = session();
   if (!clean(subject)) fail('Add a subject.');
   if (!clean(body)) fail('Describe the request.');
   if (!isEmail(clean(customerEmail))) fail('Enter the customer\'s email.');
@@ -294,18 +544,23 @@ export async function createTicket({ subject, body, customerName, customerEmail,
     };
     db.tickets.push(ticket);
     db.messages.push({ id: uid('m'), ticketId: ticket.id, authorType: 'customer', authorId: customer.id, body: clean(body), internal: false, createdAt: now() });
+    notifyEvents.newTicket(db, ticket, user.id);
+    notifyEvents.ticketAssigned(db, ticket, user.id);
     return ticket;
   });
 }
 
 export async function updateTicket(id, patch) {
-  const { company } = session();
+  const { user, company } = session();
   const allowed = ['status', 'priority', 'assigneeId', 'tags', 'subject'];
   return mutate((db) => {
     const t = db.tickets.find((x) => x.id === id && x.companyId === company.id);
     if (!t) fail('This ticket does not exist.');
+    const before = { status: t.status, assigneeId: t.assigneeId };
     for (const key of allowed) if (key in patch) t[key] = patch[key];
     t.updatedAt = now();
+    if (t.assigneeId && t.assigneeId !== before.assigneeId) notifyEvents.ticketAssigned(db, t, user.id);
+    if (t.status !== before.status) notifyEvents.statusChanged(db, t);
     return t;
   });
 }
@@ -317,10 +572,13 @@ export async function replyToTicket(id, { body, internal = false, status }) {
     const t = db.tickets.find((x) => x.id === id && x.companyId === company.id);
     if (!t) fail('This ticket does not exist.');
     db.messages.push({ id: uid('m'), ticketId: id, authorType: 'agent', authorId: user.id, body: clean(body), internal, createdAt: now() });
+    const oldStatus = t.status;
     if (status) t.status = status;
     else if (!internal && t.status === 'open') t.status = 'pending';
     if (!t.assigneeId && !internal) t.assigneeId = user.id;
     t.updatedAt = now();
+    if (!internal) notifyEvents.agentReplied(db, t);
+    if (t.status !== oldStatus && ['resolved', 'closed'].includes(t.status)) notifyEvents.statusChanged(db, t);
   });
 }
 
@@ -386,7 +644,7 @@ export async function listTeam() {
   const { db, company } = session();
   const plan = getPlan(company.plan);
   const members = db.users
-    .filter((u) => u.companyId === company.id && u.status !== 'removed')
+    .filter((u) => u.companyId === company.id && u.status !== 'removed' && STAFF_ROLES.includes(u.role))
     .map((u) => ({
       ...publicUser(u),
       openTickets: db.tickets.filter((t) => t.assigneeId === u.id && (t.status === 'open' || t.status === 'pending')).length,
@@ -411,7 +669,7 @@ export async function inviteMember({ name, email, role }) {
     const palette = ['#2f6f8f', '#6b5b95', '#3d7a5c', '#a0522d', '#5a6b7d'];
     const m = {
       id: uid('u'), companyId: company.id, name: clean(name), email: clean(email), password: hash, role, status: 'active',
-      color: palette[db2.users.length % palette.length], createdAt: now(),
+      color: palette[db2.users.length % palette.length], prefs: defaultPrefs(), createdAt: now(),
     };
     db2.users.push(m);
     return m;
@@ -520,7 +778,11 @@ export async function changePlan(planId, cycle) {
   requireRole(user, ['owner']);
   const plan = getPlan(planId);
   if (seatsUsed(db, company.id) > plan.maxAgents) fail(`You have ${seatsUsed(db, company.id)} members. ${plan.name} allows ${plan.maxAgents}. Remove members first.`);
-  mutate((db2) => Object.assign(db2.companies.find((c) => c.id === company.id), { plan: plan.id, cycle: cycle === 'annual' ? 'annual' : 'monthly' }));
+  mutate((db2) => {
+    const co = Object.assign(db2.companies.find((c) => c.id === company.id), { plan: plan.id, cycle: cycle === 'annual' ? 'annual' : 'monthly' });
+    notifyEvents.subscriptionChanged(db2, co, `Plan changed to ${plan.name}`, `Billed ${co.cycle === 'annual' ? 'yearly' : 'monthly'}.`);
+    notifyEvents.platform(db2, `${co.name} changed plan`, `Now on ${plan.name}.`);
+  });
 }
 
 export async function updateCard(card) {
@@ -544,6 +806,7 @@ export async function payNow() {
     const end = new Date();
     end.setMonth(end.getMonth() + months);
     co.currentPeriodEnd = end.toISOString();
+    notifyEvents.subscriptionChanged(db, co, 'Payment received', `Invoice ${invoice.number} was paid.`);
     return invoice;
   });
 }
@@ -551,7 +814,12 @@ export async function payNow() {
 export async function cancelSubscription() {
   const { user, company } = session();
   requireRole(user, ['owner']);
-  mutate((db) => { db.companies.find((c) => c.id === company.id).status = 'canceled'; });
+  mutate((db) => {
+    const co = db.companies.find((c) => c.id === company.id);
+    co.status = 'canceled';
+    notifyEvents.subscriptionChanged(db, co, 'Subscription canceled', 'Access continues until the end of the period.');
+    notifyEvents.platform(db, `${co.name} canceled`, 'Subscription canceled by the owner.');
+  });
 }
 
 export async function resumeSubscription() {
@@ -613,6 +881,7 @@ export async function submitHelpRequest(slug, { name, email, subject, body }) {
     };
     db.tickets.push(ticket);
     db.messages.push({ id: uid('m'), ticketId: ticket.id, authorType: 'customer', authorId: customer.id, body: clean(body), internal: false, createdAt: now() });
+    notifyEvents.newTicket(db, ticket);
     return { number: ticket.number };
   });
 }
@@ -646,5 +915,6 @@ export async function replyToHelpRequest(slug, number, email, body) {
     db.messages.push({ id: uid('m'), ticketId: t.id, authorType: 'customer', authorId: t.customerId, body: clean(body), internal: false, createdAt: now() });
     t.status = 'open';
     t.updatedAt = now();
+    notifyEvents.customerReplied(db, t);
   });
 }

@@ -5,13 +5,13 @@ import { updateProfile, changePassword, updateCompany } from '../../data/api.js'
 import { resetDb } from '../../data/store.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { useAction, useDocumentTitle } from '../../lib/hooks.js';
-import { PageHeader, Field, Alert } from '../../components/ui.jsx';
+import { PageHeader, Field, Alert, PasswordInput } from '../../components/ui.jsx';
 
 function Saved({ show }) {
   return show ? <Alert kind="success">Saved.</Alert> : null;
 }
 
-function ProfileCard({ user }) {
+export function ProfileCard({ user }) {
   const [form, setForm] = useState({ name: user.name, email: user.email });
   const [saved, setSaved] = useState(false);
   const action = useAction(async () => { await updateProfile(form); setSaved(true); });
@@ -27,7 +27,7 @@ function ProfileCard({ user }) {
   );
 }
 
-function PasswordCard() {
+export function PasswordCard() {
   const [form, setForm] = useState({ current: '', next: '' });
   const [saved, setSaved] = useState(false);
   const action = useAction(async () => {
@@ -38,8 +38,8 @@ function PasswordCard() {
   return (
     <form className="card form" onSubmit={(e) => { e.preventDefault(); setSaved(false); action.run(); }}>
       <h2 className="card-title">Password</h2>
-      <Field label="Current password">{(id) => <input id={id} type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} required />}</Field>
-      <Field label="New password" hint="At least 8 characters.">{(id) => <input id={id} type="password" autoComplete="new-password" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} required minLength={8} />}</Field>
+      <Field label="Current password">{(id) => <PasswordInput id={id} autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} required />}</Field>
+      <Field label="New password" hint="At least 8 characters.">{(id) => <PasswordInput id={id} autoComplete="new-password" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} required minLength={8} />}</Field>
       <Alert>{action.error}</Alert>
       <Saved show={saved} />
       <div className="form-row-end"><button className="btn btn-primary" disabled={action.busy}>Change password</button></div>

@@ -1,8 +1,21 @@
 import { Link, NavLink } from 'react-router-dom';
-import { STATUS_TONE, STATUS_TEXT } from '../data/adminMock.js';
+import '../styles/dashboards.css';
+import { formatMoney } from '../data/plans.js';
 
 // Small pieces shared by the four role dashboards
 // (Super Admin, Company Admin, Support Agent, Customer).
+
+const STATUS_TONE = {
+  active: 'good', paid: 'good',
+  trial: 'info', trialing: 'info', invited: 'info',
+  past_due: 'warn', overdue: 'warn', refunded: 'neutral', disabled: 'neutral',
+  canceled: 'neutral', suspended: 'critical', failed: 'critical',
+};
+
+const STATUS_TEXT = {
+  active: 'Active', paid: 'Paid', trial: 'Trial', trialing: 'Trial', invited: 'Invited', past_due: 'Past due', overdue: 'Overdue',
+  refunded: 'Refunded', canceled: 'Canceled', suspended: 'Suspended', failed: 'Failed', disabled: 'Deactivated',
+};
 
 export function StatusPill({ status }) {
   return <span className={`tone-badge tone-${STATUS_TONE[status] ?? 'neutral'}`}>{STATUS_TEXT[status] ?? status}</span>;
@@ -69,10 +82,10 @@ export function Meter({ label, value, max = 100, suffix = '%' }) {
 
 /** Links between the four demo dashboards, so reviewers can jump between roles. */
 export const DASHBOARDS = [
-  { to: '/admin', label: 'Super admin' },
-  { to: '/company', label: 'Company admin' },
-  { to: '/agent', label: 'Support agent' },
-  { to: '/customer', label: 'Customer' },
+  { to: '/app/super-admin', label: 'Super admin' },
+  { to: '/app/company-admin', label: 'Company admin' },
+  { to: '/app/agent', label: 'Support agent' },
+  { to: '/app/customer', label: 'Customer' },
 ];
 
 export function DashboardSwitcher({ className = '' }) {
@@ -84,6 +97,19 @@ export function DashboardSwitcher({ className = '' }) {
   );
 }
 
-export const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+// Prices are in Turkish lira (plans.js), so money uses the same formatter as the rest of the app.
+export const money = (n) => formatMoney(Math.round(n));
+
+/** Downloads rows as a CSV file. Made in the browser: nothing is sent anywhere. */
+export function downloadCsv(filename, rows) {
+  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const blob = new Blob([rows.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 export const number = (n) => n.toLocaleString('en-US');
 export const date = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });

@@ -33,5 +33,5 @@ export function initials(name = '') {
 
 export const STATUS_LABELS = { open: 'Open', pending: 'Pending', resolved: 'Resolved', closed: 'Closed' };
 export const PRIORITY_LABELS = { low: 'Low', medium: 'Medium', high: 'High', urgent: 'Urgent' };
-export const ROLE_LABELS = { owner: 'Owner', admin: 'Admin', agent: 'Agent' };
+export const ROLE_LABELS = { super_admin: 'Super Admin', owner: 'Owner', admin: 'Admin', agent: 'Agent', customer: 'Customer' };
 export const CHANNEL_LABELS = { email: 'Email', portal: 'Help center', chat: 'Chat' };
