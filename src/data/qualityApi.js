@@ -1,12 +1,13 @@
 // AI Quality Supervisor (simulated AI). Trello: "(13) AI Quality Supervisor", branch hassan.
 //
 // Scores how support agents answered solved tickets, and checks a reply before it is sent.
-// There is NO real AI here: simple word rules and the ticket's own numbers (first reply time,
-// customer rating) give each ticket a 0–100 score. Every result is labelled "Simulated AI".
+// By default there is NO real AI: simple word rules and the ticket's own numbers (first reply time,
+// customer rating) give each ticket a 0–100 score, labelled "Simulated AI". DEMO: when Gemini is
+// connected (geminiApi.js), "Check reply" and the review made when a ticket is solved use it instead.
 //
 // Reviews are calculated from the shared database each time they are read, so they always
-// match the current tickets and messages. The only thing saved is `ticket.qualityAlertedAt`,
-// so a quality alert is sent once per ticket.
+// match the current tickets and messages. Saved on the ticket: `qualityAlertedAt` (so a quality
+// alert is sent once) and `aiReview` (when Gemini reviewed it).
 //
 // Who sees what:
 //   Support agent   → only their own reviews (getMyQuality, getTicketQuality on their tickets)
@@ -19,6 +20,7 @@ import { mutate } from './store.js';
 import { emitNotification } from './api.js';
 import { getPlan, planAllows } from './plans.js';
 import { ROLES } from './roles.js';
+import { geminiAvailable, geminiCheckReply, geminiReviewTicket } from './geminiApi.js';
 import {
   memberSession, platformSession, fail, clean, now, average, firstResponseMs, publicUser, companyStatus,
 } from './roleData.js';
@@ -158,8 +160,18 @@ function reviewTicket(db, t) {
   if (customerAfter.length) resolution -= 15; // the customer still had something to say after the last answer
   if (t.rating && t.rating.score <= 2) flags.push('low_rating');
 
-  const criteria = { tone: avg('tone'), empathy: avg('empathy'), clarity: avg('clarity'), resolution: clamp(resolution), speed };
+  let criteria = { tone: avg('tone'), empathy: avg('empathy'), clarity: avg('clarity'), resolution: clamp(resolution), speed };
   Object.keys(criteria).forEach((k) => { criteria[k] = clamp(criteria[k]); });
+
+  // A saved Gemini review replaces the simulated one, unless an agent replied after it was made.
+  const ai = t.aiReview && t.aiReview.at >= lastAgent ? t.aiReview : null;
+  let tips;
+  if (ai) {
+    criteria = { ...ai.criteria, speed };
+    const timing = flags.filter((f) => f === 'late_reply' || f === 'low_rating');
+    flags = [...new Set([...ai.flags, ...timing])];
+    tips = ai.tips.length ? ai.tips : tipsFor(criteria, flags);
+  }
 
   const score = weighted(criteria);
   return {
@@ -172,10 +184,12 @@ function reviewTicket(db, t) {
     level: qualityLevel(score),
     criteria,
     flags,
-    tips: tipsFor(criteria, flags),
+    tips: tips ?? tipsFor(criteria, flags),
     replies: replies.length,
     solvedAt: t.resolvedAt ?? t.updatedAt,
-    simulated: true,
+    engine: ai ? 'gemini' : 'simulated',
+    model: ai?.model ?? null,
+    simulated: !ai,
   };
 }
 
@@ -264,6 +278,28 @@ export async function checkReply(ticketId, body) {
   const t = db.tickets.find((x) => x.id === ticketId && x.companyId === company.id);
   if (!t) fail('This ticket does not exist.');
   const customer = db.customers.find((c) => c.id === t.customerId);
+
+  // Real AI when Gemini is connected (demo). Falls back to the rules on any error.
+  if (geminiAvailable()) {
+    try {
+      const g = await geminiCheckReply({ body: clean(body), customerName: clean(customer?.name).split(/\s+/)[0], subject: t.subject });
+      const gScore = clamp(g.criteria.tone * 0.4 + g.criteria.empathy * 0.3 + g.criteria.clarity * 0.3);
+      return {
+        score: gScore,
+        level: qualityLevel(gScore),
+        criteria: g.criteria,
+        warnings: g.warnings,
+        ok: gScore >= 85 && g.warnings.length === 0,
+        suggestion: g.suggestion,
+        engine: 'gemini',
+        model: g.model,
+        simulated: false,
+      };
+    } catch (e) {
+      console.warn('AI reply check failed, used the simulated check.', e.message);
+    }
+  }
+
   const s = textScores(body);
   const score = clamp(s.tone * 0.4 + s.empathy * 0.3 + s.clarity * 0.3);
   const warnings = [];
@@ -280,6 +316,7 @@ export async function checkReply(ticketId, body) {
     warnings,
     ok: warnings.length === 0 || (score >= 85 && !s.rudeHits.length),
     suggestion: warnings.length ? friendlierReply(body, customer?.name) : null,
+    engine: 'simulated',
     simulated: true,
   };
 }
@@ -293,6 +330,34 @@ export async function getTicketQuality(ticketId) {
   if (user.role === ROLES.AGENT && t.assigneeId !== user.id) return { hidden: true };
   if (ADMINS.includes(user.role) && !adminQualityAccess(user, company).allowed) return { hidden: true };
   return { review: reviewTicket(db, t), solved: isSolved(t) };
+}
+
+/**
+ * Asks the real AI to review a solved ticket and saves the result on the ticket as `aiReview`.
+ * Called automatically when a ticket is marked Resolved or Closed. Does nothing without a key,
+ * and keeps the simulated review if the call fails.
+ */
+export async function reviewSolvedTicketWithAi(ticketId) {
+  if (!geminiAvailable()) return;
+  const { db, user, company } = memberSession();
+  const t = db.tickets.find((x) => x.id === ticketId && x.companyId === company.id);
+  if (!t) fail('This ticket does not exist.');
+  const base = reviewTicket(db, { ...t, aiReview: null });
+  if (!base) return;
+  const conversation = db.messages
+    .filter((m) => m.ticketId === t.id && !m.internal)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((m) => ({ fromCustomer: m.authorType === 'customer', body: m.body }));
+  let g;
+  try {
+    g = await geminiReviewTicket({ subject: t.subject, conversation, rating: t.rating?.score, speed: base.criteria.speed });
+  } catch (e) {
+    console.warn('AI ticket review failed, kept the simulated review.', e.message);
+    return;
+  }
+  mutate((d) => {
+    d.tickets.find((x) => x.id === t.id).aiReview = { criteria: g.criteria, flags: g.flags, tips: g.tips, model: g.model, at: now() };
+  });
 }
 
 /**

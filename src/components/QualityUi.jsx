@@ -1,8 +1,10 @@
 // Shared pieces for the AI Quality Supervisor (simulated AI) on every role's pages.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, ShieldAlert, Wand2, CircleCheck, TriangleAlert } from 'lucide-react';
-import { QUALITY_CRITERIA, QUALITY_FLAGS, checkReply, getTicketQuality } from '../data/qualityApi.js';
+import { Sparkles, ShieldAlert, Wand2, CircleCheck, TriangleAlert, Bot } from 'lucide-react';
+import {
+  QUALITY_CRITERIA, QUALITY_FLAGS, checkReply, getTicketQuality,
+} from '../data/qualityApi.js';
 import { useQuery, useAction } from '../lib/hooks.js';
 import { Alert } from './ui.jsx';
 import '../styles/quality.css';
@@ -10,6 +12,12 @@ import '../styles/quality.css';
 /** Small "Simulated AI" tag shown next to every quality result. */
 export function SimulatedTag() {
   return <span className="qa-sim" title="Scores come from simple rules in the browser, not a real AI model."><Sparkles size={12} aria-hidden="true" /> Simulated AI</span>;
+}
+
+/** "AI review" (real model) or "Simulated AI", depending on what produced a result. */
+export function EngineTag({ engine }) {
+  if (engine !== 'gemini') return <SimulatedTag />;
+  return <span className="qa-sim qa-real" title="Scored by an AI model"><Bot size={12} aria-hidden="true" /> AI review</span>;
 }
 
 /** Score in a colored circle, e.g. 82 / Good. */
@@ -88,7 +96,7 @@ export function ReplyCheck({ ticketId, body, onUse }) {
           <div className="qa-check-head">
             <ScoreBadge score={result.score} level={result.level} size="sm" />
             <strong>{result.ok ? 'Looks good to send' : 'This reply could be better'}</strong>
-            <SimulatedTag />
+            <EngineTag engine={result.engine} />
             <button type="button" className="btn btn-text btn-sm qa-close" onClick={() => setResult(null)}>Hide</button>
           </div>
           <CriteriaBars criteria={result.criteria} only={['tone', 'empathy', 'clarity']} />
@@ -119,7 +127,7 @@ export function TicketQualityCard({ ticketId }) {
     <div className="card qa-card">
       <div className="qa-card-head">
         <h2 className="card-title">Quality review</h2>
-        <SimulatedTag />
+        <EngineTag engine={r?.engine} />
       </div>
       {!r ? (
         <p className="muted small">{data.solved ? 'Assign this ticket and reply to the customer to get a review.' : 'The AI Quality Supervisor reviews this ticket when it is marked Resolved or Closed.'}</p>

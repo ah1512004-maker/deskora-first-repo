@@ -15,12 +15,15 @@ import {
 } from '../../components/roleUi.jsx';
 // AI Quality Supervisor (Hassan): pre-send reply check and the ticket's quality review.
 import { ReplyCheck, TicketQualityCard } from '../../components/QualityUi.jsx';
-import { alertIfPoorQuality } from '../../data/qualityApi.js';
+import { alertIfPoorQuality, reviewSolvedTicketWithAi } from '../../data/qualityApi.js';
 
 /** Marks the ticket solved, then lets the simulated quality reviewer alert admins about a Poor score. */
 async function setStatusAndReview(id, s) {
   await setTicketStatus(id, s);
-  if (s === 'resolved' || s === 'closed') await alertIfPoorQuality(id);
+  if (s === 'resolved' || s === 'closed') {
+    await reviewSolvedTicketWithAi(id); // real AI when available; keeps the simulated review otherwise
+    await alertIfPoorQuality(id);
+  }
 }
 
 function Composer({ ticket }) {
