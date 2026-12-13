@@ -85,3 +85,9 @@
   .qa-bar { grid-template-columns: minmax(90px, 120px) 1fr 2rem; }
 }
 .qa-real { background: var(--info-bg); color: var(--info); }
+
+/* Integration: result sources must never be confused. Gemini = blue (.qa-real), simulated rules = purple with a
+   dashed outline (like the sentiment keyword estimate), a dashboard mixing both = amber "Mixed results". */
+.qa-sim:not(.qa-real):not(.qa-mixed) { outline: 1px dashed currentColor; outline-offset: -1px; }
+.qa-mixed { background: var(--warn-bg); color: var(--warn); white-space: normal; }
+.qa-inline-score { flex-wrap: wrap; }

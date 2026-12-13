@@ -5,7 +5,7 @@ import { getPlatformQuality } from '../../data/qualityApi.js';
 import { useQuery, useDocumentTitle } from '../../lib/hooks.js';
 import { PageHeader, Loading, ErrorState } from '../../components/ui.jsx';
 import { StatTile, CompanyStatusBadge } from '../../components/roleUi.jsx';
-import { SimulatedTag, ScoreBadge, LevelPill } from '../../components/QualityUi.jsx';
+import { SourceTag, ScoreBadge, LevelPill } from '../../components/QualityUi.jsx';
 
 function Change({ value }) {
   if (value == null) return <span className="muted">—</span>;
@@ -26,7 +26,7 @@ export default function QualityOverview() {
       <PageHeader
         title="Quality overview"
         subtitle="Average support quality of every company, from the AI Quality Supervisor. Lowest scores first."
-        actions={<SimulatedTag />}
+        actions={<SourceTag source={data?.source} />}
       />
 
       <div className="rx-stats">

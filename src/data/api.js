@@ -8,6 +8,7 @@ import {
 } from './store.js';
 import { getPlan, planAllows, periodTotal, TRIAL_DAYS } from './plans.js';
 import { ROLES, STAFF_ROLES, NOTIFICATION_TYPES, defaultPrefs } from './roles.js';
+import { callAi, proxyPossible } from './aiClient.js';
 
 const DAY = 86_400_000;
 
@@ -120,8 +121,34 @@ const TOPIC_KEYWORDS = {
 };
 
 /**
+ * Agent experience for smart routing (Anas; updated during team integration).
+ * db.agentTopics holds each agent's earlier history per topic (seeded demo data). From now on every solved
+ * ticket adds 1, ONCE, to the agent who actually handled it: the agent who sent the last reply to the customer
+ * (not simply the latest assignee). The credit is saved as ticket.experienceCredit, so more replies, Resolved ->
+ * Closed, reopening and solving again, a pass back or a reassignment never count the same ticket twice.
+ * Topic: the routing topic (ticket.ai.topic), or the category for older tickets when it is one of the 4 topics.
+ * Call inside mutate() after the status changed. Returns the credit, or null when nothing was counted.
+ */
+export function creditTicketExperience(db, t) {
+  if (t.experienceCredit || (t.status !== 'resolved' && t.status !== 'closed')) return null;
+  const topic = t.ai ? t.ai.topic : (AI_TOPICS.includes(t.category) ? t.category : null);
+  if (!topic) return null;
+  const agentIds = new Set(db.users.filter((u) => u.companyId === t.companyId && u.role === ROLES.AGENT).map((u) => u.id));
+  const last = db.messages
+    .filter((m) => m.ticketId === t.id && m.authorType === 'agent' && !m.internal && agentIds.has(m.authorId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .at(-1);
+  if (!last) return null; // no agent replied: nobody handled it (yet)
+  db.agentTopics ??= {};
+  db.agentTopics[last.authorId] ??= {};
+  db.agentTopics[last.authorId][topic] = (db.agentTopics[last.authorId][topic] ?? 0) + 1;
+  t.experienceCredit = { agentId: last.authorId, topic, at: now() };
+  return t.experienceCredit;
+}
+
+/**
  * Reads a new, saved ticket and assigns it. Call it after the ticket is saved (not inside mutate()).
- * Topic: Gemini through the local dev-server proxy (/api/ai/route-ticket, key added server-side).
+ * Topic: Gemini through the shared local AI proxy (task "route-ticket" in server/aiTasks.js, key added server-side).
  * No proxy (view/index.html, no key), an error or a slow answer: the keyword rules below.
  * Topic found: the active agent who answered the most tickets on it (tie: fewer open tickets).
  * No topic or no agent with that topic: the active agent with the fewest open tickets.
@@ -132,28 +159,16 @@ export async function routeTicketWithAI(ticketId, text) {
   let source = 'keywords';
   let model = null;
 
-  if (typeof __GEMINI_PROXY__ !== 'undefined' && __GEMINI_PROXY__) {
-    const prompt = 'Classify this customer support ticket into exactly one topic: Billing, Technical, Account, General, or None if none fits. '
-      + `Reply with only that one word.\n\nTicket:\n${String(text ?? '').slice(0, 4000)}`;
+  // Gemini through the team's shared local AI proxy (server/aiProxy.js, task "route-ticket").
+  // The proxy checks the answer is one of the 4 topics or none; any error falls back to the keyword rules.
+  if (proxyPossible()) {
     try {
-      const res = await fetch('/api/ai/route-ticket', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }),
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const answer = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('').toLowerCase().replace(/[^a-z]/g, '');
-        // Only an allowed word is accepted; anything else falls back to the keyword rules.
-        if (answer === 'none' || AI_TOPICS.some((t) => t.toLowerCase() === answer)) {
-          topic = AI_TOPICS.find((t) => t.toLowerCase() === answer) ?? null;
-          source = 'gemini';
-          model = data.modelVersion ?? null;
-        }
-      }
+      const answer = await callAi('route-ticket', { text: String(text ?? '').slice(0, 4000) }, { timeout: 8000 });
+      topic = AI_TOPICS.includes(answer.topic) ? answer.topic : null;
+      source = 'gemini';
+      model = answer.model ?? null;
     } catch {
-      // Offline, blocked or too slow: keyword rules below.
+      // No proxy or key, rate limit, Gemini error or too slow: keyword rules below.
     }
   }
 
@@ -419,7 +434,8 @@ export async function listMyTickets() {
   return db.tickets
     .filter((t) => t.customerId === user.customerId)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map((t) => ({
+    // Staff-only AI data (routing, quality review, experience) is never sent to customers.
+    .map(({ ai, aiReview, qualityAlertedAt, returned, experienceCredit, ...t }) => ({
       ...t,
       rating: t.rating ?? null,
       messages: db.messages.filter((m) => m.ticketId === t.id && !m.internal).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
@@ -665,6 +681,7 @@ export async function replyToTicket(id, { body, internal = false, status }) {
     t.updatedAt = now();
     if (!internal) notifyEvents.agentReplied(db, t);
     if (t.status !== oldStatus && ['resolved', 'closed'].includes(t.status)) notifyEvents.statusChanged(db, t);
+    creditTicketExperience(db, t);
   });
 }
 

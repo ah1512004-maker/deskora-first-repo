@@ -3,7 +3,7 @@
 // Company admins can also open a ticket here (it is a shared inbox).
 
 import { mutate, uid } from './store.js';
-import { notifyEvents } from './api.js';
+import { notifyEvents, creditTicketExperience } from './api.js';
 import {
   memberSession, fail, clean, now, average, byNewest, decorateTicket, ticketThread, cleanAttachments,
   firstResponseMs, TICKET_STATUSES, TICKET_PRIORITIES,
@@ -87,6 +87,7 @@ export async function setTicketStatus(id, status) {
     else delete t.resolvedAt;
     t.updatedAt = now();
     if (before !== status) notifyEvents.statusChanged(db, t);
+    creditTicketExperience(db, t); // smart routing: count the solved ticket once
   });
 }
 

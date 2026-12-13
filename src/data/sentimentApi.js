@@ -2,7 +2,7 @@
 //
 // The latest customer message of every ticket gets a sentiment: positive, neutral or negative,
 // with an estimated confidence. New customer messages are analyzed automatically by Gemini
-// through the local AI proxy (server/aiProxy.js, started by `npm run dev`).
+// through the shared local AI proxy (server/aiProxy.js, task "sentiment", called via aiClient.js).
 // When the proxy is not running (for example view/index.html opened from a file) or the free
 // AI limit is reached, a simple keyword estimate is used instead and marked as "Estimated".
 // Tickets that already existed when the feature first ran are estimated locally, so the demo
@@ -14,6 +14,7 @@
 import { readDb, mutate, onDbChange } from './store.js';
 import { memberSession } from './roleData.js';
 import { ApiError } from './api.js';
+import { callAi, getAiStatus } from './aiClient.js';
 
 export const SENTIMENTS = ['positive', 'neutral', 'negative'];
 export const SENTIMENT_LABELS = { positive: 'Positive', neutral: 'Neutral', negative: 'Negative' };
@@ -74,15 +75,7 @@ export function estimateSentiment(text) {
 }
 
 async function askAi(text) {
-  const res = await fetch('./api/ai/sentiment', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
-    signal: AbortSignal.timeout(25_000),
-  });
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error || 'The AI is not available.');
-  return { ...body, source: 'ai' };
+  return { ...(await callAi('sentiment', { text })), source: 'ai' };
 }
 
 /** Analyze one text: Gemini when the proxy is running, otherwise the local estimate. */
@@ -94,22 +87,8 @@ export async function analyzeText(text) {
   }
 }
 
-/** Is the local AI proxy running and does it have a key? (Never returns the key.) Cached for 30 s. */
-let status = { at: 0, value: null };
-export async function getAiStatus() {
-  if (status.value && Date.now() - status.at < 30_000) return status.value;
-  let value;
-  try {
-    const res = await fetch('./api/ai/status', { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) throw new Error();
-    const { ready, model } = await res.json();
-    value = { ready: Boolean(ready), model, running: true };
-  } catch {
-    value = { ready: false, model: null, running: false };
-  }
-  status = { at: Date.now(), value };
-  return value;
-}
+/** Is the shared AI proxy running and does it have a key? (from aiClient.js) */
+export { getAiStatus };
 
 /* ───────────── Which message does a ticket's sentiment come from ───────────── */
 

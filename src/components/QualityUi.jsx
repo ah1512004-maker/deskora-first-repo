@@ -1,4 +1,5 @@
-// Shared pieces for the AI Quality Supervisor (simulated AI) on every role's pages.
+// Shared pieces for the AI Quality Supervisor on every role's pages. Results are labelled by their real
+// source: "Gemini AI", "Simulated AI" or, for a set of reviews, "Mixed results".
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, ShieldAlert, Wand2, CircleCheck, TriangleAlert, Bot } from 'lucide-react';
@@ -14,10 +15,25 @@ export function SimulatedTag() {
   return <span className="qa-sim" title="Scores come from simple rules in the browser, not a real AI model."><Sparkles size={12} aria-hidden="true" /> Simulated AI</span>;
 }
 
-/** "AI review" (real model) or "Simulated AI", depending on what produced a result. */
+/** "Gemini AI" (real model) or "Simulated AI" (word rules), depending on what produced ONE result. */
 export function EngineTag({ engine }) {
   if (engine !== 'gemini') return <SimulatedTag />;
-  return <span className="qa-sim qa-real" title="Scored by an AI model"><Bot size={12} aria-hidden="true" /> AI review</span>;
+  return <span className="qa-sim qa-real" title="Scored by Google Gemini through the shared AI proxy"><Bot size={12} aria-hidden="true" /> Gemini AI</span>;
+}
+
+/**
+ * Where the results on a dashboard came from (integration fix): "Gemini AI", "Simulated AI" or
+ * "Mixed results" with the counts. `source` is { kind, gemini, simulated } from qualityApi.resultSource().
+ */
+export function SourceTag({ source }) {
+  if (!source || source.kind === 'none') return null;
+  if (source.kind === 'gemini') return <span className="qa-sim qa-real" title={`All ${source.gemini} reviews were made by Google Gemini`}><Bot size={12} aria-hidden="true" /> Gemini AI</span>;
+  if (source.kind === 'simulated') return <SimulatedTag />;
+  return (
+    <span className="qa-sim qa-mixed" title="Some reviews were made by Google Gemini, the others by the simulated word rules. Each review shows its own source.">
+      <Sparkles size={12} aria-hidden="true" /> Mixed results · {source.gemini} Gemini, {source.simulated} simulated
+    </span>
+  );
 }
 
 /** Score in a colored circle, e.g. 82 / Good. */
@@ -162,7 +178,7 @@ export function ReviewTable({ rows, showAgent = false, empty = 'No solved ticket
             <tr key={r.ticketId}>
               <td data-label="Ticket"><Link to={`/app/tickets/${r.ticketId}`}>#{r.number} {r.subject}</Link></td>
               {showAgent && <td data-label="Agent">{r.agentName}</td>}
-              <td data-label="Score"><span className="qa-inline-score"><ScoreBadge score={r.score} level={r.level} size="sm" /><LevelPill level={r.level} /></span></td>
+              <td data-label="Score"><span className="qa-inline-score"><ScoreBadge score={r.score} level={r.level} size="sm" /><LevelPill level={r.level} /><EngineTag engine={r.engine} /></span></td>
               <td data-label="Red flags">{r.flags.length ? r.flags.map((f) => QUALITY_FLAGS[f]).join(', ') : <span className="muted">None</span>}</td>
             </tr>
           ))}

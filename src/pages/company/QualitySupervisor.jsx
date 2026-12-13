@@ -7,7 +7,7 @@ import { PageHeader, Loading, ErrorState, EmptyState, Avatar } from '../../compo
 import { StatTile } from '../../components/roleUi.jsx';
 import { downloadCsv } from '../../components/DashboardUi.jsx';
 import {
-  SimulatedTag, ScoreBadge, LevelPill, CriteriaBars, TrendBars, ReviewTable,
+  SourceTag, ScoreBadge, LevelPill, CriteriaBars, TrendBars, ReviewTable,
 } from '../../components/QualityUi.jsx';
 
 export default function QualitySupervisor() {
@@ -18,9 +18,9 @@ export default function QualitySupervisor() {
   if (error) return <ErrorState error={error} />;
 
   const exportCsv = () => downloadCsv('quality-reviews.csv', [
-    ['Ticket', 'Subject', 'Agent', 'Score', 'Level', ...QUALITY_CRITERIA.map((c) => c.label), 'Red flags', 'Solved'],
+    ['Ticket', 'Subject', 'Agent', 'Score', 'Level', 'Source', ...QUALITY_CRITERIA.map((c) => c.label), 'Red flags', 'Solved'],
     ...data.all.map((r) => [
-      `#${r.number}`, r.subject, r.agentName, r.score, r.level.label,
+      `#${r.number}`, r.subject, r.agentName, r.score, r.level.label, r.engine === 'gemini' ? 'Gemini AI' : 'Simulated AI',
       ...QUALITY_CRITERIA.map((c) => r.criteria[c.key]),
       r.flags.map((f) => QUALITY_FLAGS[f]).join('; '), r.solvedAt?.slice(0, 10) ?? '',
     ]),
@@ -32,7 +32,7 @@ export default function QualitySupervisor() {
       subtitle="The AI Quality Supervisor scores every solved ticket on tone, empathy, clarity, solving the problem and speed."
       actions={(
         <div className="rx-row">
-          <SimulatedTag />
+          <SourceTag source={data.source} />
           {!data.locked && <button type="button" className="btn btn-outline btn-sm" onClick={exportCsv} disabled={!data.all.length}><Download size={14} aria-hidden="true" /> Export CSV</button>}
         </div>
       )}
@@ -118,7 +118,7 @@ export default function QualitySupervisor() {
           <h2 className="card-title">How the score works</h2>
           <ul className="qa-tips">
             {QUALITY_CRITERIA.map((c) => <li key={c.key}>{c.label}: {Math.round(c.weight * 100)}% of the score</li>)}
-            <li>Scores come from simple rules in the browser. A real AI model can replace them later.</li>
+            <li>With a Gemini key (npm run dev) Gemini reviews newly solved tickets; other tickets use the simulated rules in the browser. Each score shows its source.</li>
           </ul>
         </div>
       </div>

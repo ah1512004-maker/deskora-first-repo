@@ -2,7 +2,7 @@
 
 Deskora is a SaaS help desk. Companies sign up, choose a paid plan, and use it to answer customer support tickets with their team.
 
-This is a frontend prototype for the Modern Software Development course, built with **React + Vite**. There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only. AI features use a small local proxy (`server/`) that starts with `npm run dev` and calls Google Gemini; see AGENTS.md.
+This is a frontend prototype for the Modern Software Development course, built with **React + Vite**. There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only. It has three AI features for support staff: **Sentiment Analysis** (Ahmed), **Smart Ticket Routing** (Anas) and the **Quality Supervisor** (Hassan). They use one small shared local proxy (`server/`) that starts with `npm run dev` and calls Google Gemini; without it they use clearly labelled simulated rules. See AGENTS.md and server/README.md.
 
 ---
 
@@ -45,6 +45,8 @@ npm run dev
 
 Open **http://localhost:5173**. Leave the terminal running: every time you save a file, the browser updates by itself.
 To stop it, press `Ctrl + C` in the terminal.
+
+**Real AI (optional):** copy `.env.example` to `.env.local` and put your own Gemini API key after `GEMINI_API_KEY=` (or use `<home folder>/.deskora-secrets/gemini.env`). `.env.local` is git-ignored: never commit or share the key. The terminal then shows "AI proxy: ... (API key found)". Without a key the app works the same with simulated AI.
 
 ---
 

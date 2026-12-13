@@ -205,6 +205,21 @@ function criteriaAverages(reviews) {
   return Object.fromEntries(QUALITY_CRITERIA.map((c) => [c.key, reviews.length ? clamp(average(reviews.map((r) => r.criteria[c.key]))) : null]));
 }
 
+/**
+ * Where a set of reviews came from, so pages never label Gemini results as simulated (integration fix):
+ * kind 'gemini' (all by Gemini), 'simulated' (all by the rules), 'mixed' (both) or 'none' (no reviews).
+ */
+export function resultSource(reviews) {
+  const gemini = reviews.filter((r) => r.engine === 'gemini').length;
+  const simulated = reviews.length - gemini;
+  const kind = !reviews.length ? 'none' : !gemini ? 'simulated' : !simulated ? 'gemini' : 'mixed';
+  return { kind, gemini, simulated };
+}
+const sourceFields = (reviews) => {
+  const source = resultSource(reviews);
+  return { source, simulated: source.kind === 'simulated' };
+};
+
 function avgScore(reviews) {
   return reviews.length ? clamp(average(reviews.map((r) => r.score))) : null;
 }
@@ -404,7 +419,7 @@ export async function getMyQuality() {
     tips: mine.length ? tipsFor(criteria, flagCounts(mine).map((f) => f.key)) : [],
     weekly: { count: thisWeek.length, average: avgScore(thisWeek), flagged: thisWeek.filter((r) => r.flags.length && r.score < 70).length },
     recent: mine.slice(0, 8),
-    simulated: true,
+    ...sourceFields(mine),
   };
 }
 
@@ -447,7 +462,7 @@ export async function getCompanyQuality() {
     flagged: reviews.filter((r) => r.score < 70).sort((a, b) => a.score - b.score).slice(0, 12).map((r) => ({ ...r, agentName: nameOf(r.agentId) })),
     commonFlags: flagCounts(reviews),
     all: reviews.map((r) => ({ ...r, agentName: nameOf(r.agentId) })),
-    simulated: true,
+    ...sourceFields(reviews),
   };
 }
 
@@ -470,6 +485,7 @@ export async function getPlatformQuality() {
       last30: now30,
       change: now30 != null && before != null ? now30 - before : null,
       flagged: reviews.filter((r) => r.score < 70).length,
+      source: resultSource(reviews),
     };
   }).sort((a, b) => (a.average ?? 101) - (b.average ?? 101));
   const all = rows.filter((r) => r.average != null);
@@ -479,6 +495,10 @@ export async function getPlatformQuality() {
     reviewed: rows.reduce((s, r) => s + r.reviewed, 0),
     falling: rows.filter((r) => r.change != null && r.change <= -5).length,
     belowGood: all.filter((r) => r.average < 70).length,
-    simulated: true,
+    source: (() => {
+      const gemini = rows.reduce((n, r) => n + r.source.gemini, 0);
+      const simulated = rows.reduce((n, r) => n + r.source.simulated, 0);
+      return { kind: !(gemini + simulated) ? 'none' : !gemini ? 'simulated' : !simulated ? 'gemini' : 'mixed', gemini, simulated };
+    })(),
   };
 }

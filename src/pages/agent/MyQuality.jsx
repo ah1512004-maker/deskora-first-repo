@@ -5,7 +5,7 @@ import { useQuery, useDocumentTitle } from '../../lib/hooks.js';
 import { PageHeader, Loading, ErrorState, EmptyState } from '../../components/ui.jsx';
 import { StatTile } from '../../components/roleUi.jsx';
 import {
-  SimulatedTag, ScoreBadge, CriteriaBars, TrendBars, ReviewTable,
+  SourceTag, ScoreBadge, CriteriaBars, TrendBars, ReviewTable,
 } from '../../components/QualityUi.jsx';
 
 export default function MyQuality() {
@@ -19,7 +19,7 @@ export default function MyQuality() {
     <PageHeader
       title="My quality"
       subtitle="How the AI Quality Supervisor scored your solved tickets. Only you and your company admins see this."
-      actions={<SimulatedTag />}
+      actions={<SourceTag source={data?.source} />}
     />
   );
 

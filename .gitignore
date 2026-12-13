@@ -1,9 +1,10 @@
 node_modules
 dist
 *.local
-.env
 .DS_Store
 
-# Local secrets (the Gemini key lives outside the repo, see AGENTS.md)
+# Local secrets: the Gemini key lives in .env.local (git-ignored by *.local) or outside the repo.
+# See server/README.md. Never commit a real key.
 .env
 .env.*
+!.env.example
