@@ -14,6 +14,18 @@ import { SentimentPanel } from '../../components/Sentiment.jsx';
 import {
   FilePicker, AttachmentList, UnassignedBadge, Stars, useConfirm, FieldError,
 } from '../../components/roleUi.jsx';
+// AI Quality Supervisor (Hassan): pre-send reply check and the ticket's quality review.
+import { ReplyCheck, TicketQualityCard } from '../../components/QualityUi.jsx';
+import { alertIfPoorQuality, reviewSolvedTicketWithAi } from '../../data/qualityApi.js';
+
+/** Marks the ticket solved, then lets the simulated quality reviewer alert admins about a Poor score. */
+async function setStatusAndReview(id, s) {
+  await setTicketStatus(id, s);
+  if (s === 'resolved' || s === 'closed') {
+    await reviewSolvedTicketWithAi(id); // real AI when available; keeps the simulated review otherwise
+    await alertIfPoorQuality(id);
+  }
+}
 
 function Composer({ ticket }) {
   const [mode, setMode] = useState('reply');
@@ -72,6 +84,7 @@ function Composer({ ticket }) {
       />
       <FieldError>{fieldError}</FieldError>
       {!isNote && <FilePicker files={files} onChange={setFiles} />}
+      {!isNote && <ReplyCheck ticketId={ticket.id} body={body} onUse={(text) => { setBody(text); setFieldError(''); }} />}
       <Alert>{send.error}</Alert>
       <Alert kind="success">{sentNote}</Alert>
       <div className="composer-foot">
@@ -104,7 +117,7 @@ export default function AgentTicket() {
   const { data, loading, error } = useQuery(() => getAgentTicket(id), [id]);
   useDocumentTitle(data ? `#${data.ticket.number} ${data.ticket.subject}` : 'Ticket');
   const [dialog, ask] = useConfirm();
-  const status = useAction((s) => setTicketStatus(id, s));
+  const status = useAction((s) => setStatusAndReview(id, s));
   const priority = useAction((p) => setTicketPriority(id, p));
 
   const { me } = useAuth();
@@ -121,7 +134,7 @@ export default function AgentTicket() {
         title: `Close ticket #${t.number}?`,
         message: 'A closed ticket is finished. The customer can no longer reply to it and must open a new ticket. You can reopen it later.',
         confirmLabel: 'Close ticket',
-        onConfirm: () => setTicketStatus(id, 'closed'),
+        onConfirm: () => setStatusAndReview(id, 'closed'),
       });
     } else {
       status.run(s);
@@ -163,6 +176,8 @@ export default function AgentTicket() {
           </div>
 
           <SentimentPanel ticketId={t.id} />
+
+          <TicketQualityCard ticketId={t.id} />
 
           <div className="card">
             <h2 className="card-title">Customer</h2>

@@ -4,7 +4,7 @@
 
 import {
   Building2, Package, UsersRound, Receipt, Settings, Inbox, Shuffle, UserCog, Users, ShieldCheck,
-  ChartColumn, CreditCard, Ticket, Gauge, CirclePlus,
+  ChartColumn, CreditCard, Ticket, Gauge, CirclePlus, Sparkles,
 } from 'lucide-react';
 
 export const SUPER_ADMIN_LINKS = [
@@ -12,6 +12,7 @@ export const SUPER_ADMIN_LINKS = [
   { to: '/app/super-admin/plans', label: 'Subscription plans', icon: Package },
   { to: '/app/super-admin/users', label: 'Platform users', icon: UsersRound },
   { to: '/app/super-admin/payments', label: 'Payments & revenue', icon: Receipt },
+  { to: '/app/super-admin/quality', label: 'Quality overview', icon: Sparkles },
   { to: '/app/super-admin/settings', label: 'Platform settings', icon: Settings },
 ];
 
@@ -22,6 +23,7 @@ export const COMPANY_ADMIN_LINKS = [
   { to: '/app/company-admin/customers', label: 'Customers', icon: Users },
   { to: '/app/company-admin/roles', label: 'Roles & permissions', icon: ShieldCheck },
   { to: '/app/company-admin/analytics', label: 'Analytics & reports', icon: ChartColumn },
+  { to: '/app/company-admin/quality', label: 'Quality Supervisor', icon: Sparkles },
   { to: '/app/company-admin/subscription', label: 'Subscription & billing', icon: CreditCard },
   { to: '/app/company-admin/settings', label: 'Company settings', icon: Settings },
 ];
@@ -29,6 +31,7 @@ export const COMPANY_ADMIN_LINKS = [
 export const AGENT_LINKS = [
   { to: '/app/agent/tickets', label: 'My assigned tickets', icon: Ticket },
   { to: '/app/agent/performance', label: 'My performance', icon: Gauge },
+  { to: '/app/agent/quality', label: 'My quality', icon: Sparkles },
 ];
 
 export const CUSTOMER_LINKS = [
