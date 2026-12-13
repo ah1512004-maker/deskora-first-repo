@@ -66,6 +66,15 @@ Every dashboard lives under `/app/<group>/*` inside the shared `AppLayout`: side
 | **Support Agent** (`pages/agent/AgentDashboard.jsx`) | Assigned, pending, resolved (30 days) and urgent tickets, "My queue", personal performance (rank, CSAT, resolution rate, first reply within 4h), tickets solved in the last 7 days | `pages/agent/`: My assigned tickets, My performance. The ticket page has replies, internal notes, status and priority | `agentApi.js` |
 | **Customer** (`pages/customer/CustomerDashboard.jsx`) | Help-center style: article search, quick actions, my tickets, open, pending and resolved counts (waiting for rating), recent replies, popular articles | `pages/customer/`: My tickets, Create ticket, one ticket (reply, rate) | `customerApi.js` |
 
+**AI Quality Supervisor (simulated AI, Hassan).** Scores how agents answered each solved ticket, 0–100, on tone & politeness (25%), empathy (20%), clarity (20%), solved the problem (20%) and speed (15%). Levels: 85+ Excellent, 70–84 Good, 50–69 Needs work, under 50 Poor. There is no real AI: word rules in `data/qualityApi.js` plus first-reply time and the customer's rating. Every result is labelled "Simulated AI". Reviews are calculated when read, never stored; only `ticket.qualityAlertedAt` is saved. Tickets with no reply to the customer are not reviewed.
+- Staff ticket page (`/app/tickets/:id`): a **Check reply** button scores a draft before sending and offers a friendlier version, and a **Quality review** card shows the score, red flags and tips once the ticket is Resolved or Closed. Agents only see reviews of their own tickets.
+- Support Agent → **My quality** (`/app/agent/quality`): average, best and weakest criterion, weekly trend, coaching tips, latest reviews.
+- Company Admin → **Quality Supervisor** (`/app/company-admin/quality`): team score, per-agent table, flagged tickets (under 70), common problems, CSV export. Needs a plan with reports (Growth or Business). Admins need the `quality.view` permission; the owner always has it.
+- Super Admin → **Quality overview** (`/app/super-admin/quality`): average per company, last 30 days, falling quality (5+ points down) highlighted.
+- Alerts: a `quality_flag` notification goes to the company admins and the agent when a solved ticket scores Poor or has a rude reply (once per ticket).
+- Customers never see quality data: every function in `qualityApi.js` needs a staff or Super Admin session.
+- Shared code is in `components/QualityUi.jsx` and `styles/quality.css` (classes `.qa-`).
+
 ## 4. Tech & Structure
 
 **Frontend only.** There is no backend, no real database, no external API and no real payment or email. All data lives in the browser's `localStorage`.

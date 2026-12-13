@@ -206,6 +206,7 @@ export const PERMISSIONS = [
   ['customers.manage', 'See and manage customers'],
   ['team.manage', 'Invite, edit and deactivate agents'],
   ['reports.view', 'See analytics and reports'],
+  ['quality.view', 'See quality reviews (AI Quality Supervisor)'],
   ['billing.manage', 'See billing and request plan changes'],
   ['settings.manage', 'Change company settings'],
   ['roles.manage', 'Manage roles and permissions'],

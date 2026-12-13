@@ -40,6 +40,7 @@ export const NOTIFICATION_TYPES = {
   ticket_reply: 'New replies',
   ticket_status: 'Ticket status changes',
   ticket_rating: 'Customer ratings',
+  quality_flag: 'Quality alerts (AI Quality Supervisor)',
   subscription: 'Subscription and billing',
   platform: 'Platform news',
 };
