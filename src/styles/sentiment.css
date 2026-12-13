@@ -1,0 +1,38 @@
+/* AI Sentiment Analysis: badges, negative-ticket highlight and the ticket side card.
+   Uses the shared color tokens from styles.css, so light and dark themes both work. */
+
+.badge.sentiment { display: inline-flex; align-items: center; gap: 0.3rem; }
+.sentiment-positive { background: var(--good-bg); color: var(--good); }
+.sentiment-neutral { background: var(--neutral-bg); color: var(--ink-soft); }
+.sentiment-negative { background: var(--critical-bg); color: var(--critical); }
+.sentiment-pending { background: var(--accent-soft); color: var(--accent); }
+/* A keyword estimate (no AI) gets a dashed outline so it is not mistaken for an AI result. */
+.badge.sentiment-estimate { outline: 1px dashed currentColor; outline-offset: -1px; }
+.sentiment-conf { font-weight: 500; opacity: 0.85; }
+.sentiment-spin { animation: sentiment-spin 1s linear infinite; }
+@keyframes sentiment-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sentiment-spin { animation: none; } }
+
+/* BUG-01: between the phone layout (rows become cards at 700px and below) and wide screens, a ticket
+   table with the Sentiment column can be wider than its card, and .card.flush hides overflow, which
+   clipped the confidence. Only the cards holding that column scroll sideways instead of clipping. */
+.card.flush:has(td[data-label="Sentiment"]) { overflow-x: auto; }
+
+/* Negative tickets stand out in the ticket tables. */
+.table tr.sentiment-row-negative td { background: color-mix(in srgb, var(--critical-bg) 55%, transparent); }
+.table tr.sentiment-row-negative:hover td { background: var(--critical-bg); }
+
+/* Ticket page side card */
+.sentiment-card { overflow-wrap: anywhere; }
+.sentiment-card .card-title { display: flex; align-items: center; gap: 0.4rem; }
+.sentiment-card.is-negative { box-shadow: var(--shadow), inset 3px 0 0 var(--critical); }
+.sentiment-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.4rem 0; }
+.sentiment-big { font-size: 1.3rem; font-weight: 700; }
+.sentiment-meter { height: 6px; border-radius: 999px; background: var(--line-soft); overflow: hidden; margin-bottom: 0.6rem; }
+.sentiment-meter span { display: block; height: 100%; border-radius: 999px; }
+.sentiment-meter .sentiment-positive { background: var(--good); }
+.sentiment-meter .sentiment-neutral { background: var(--ink-faint); }
+.sentiment-meter .sentiment-negative { background: var(--critical); }
+.sentiment-quote { margin: 0.5rem 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--line); color: var(--ink-soft); font-size: 0.88rem; }
+.sentiment-card .btn { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.4rem; }
+.sentiment-card p { margin: 0.3rem 0; }

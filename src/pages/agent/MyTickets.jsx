@@ -5,6 +5,8 @@ import { useQuery, useDocumentTitle } from '../../lib/hooks.js';
 import { timeAgo } from '../../lib/format.js';
 import { PageHeader, Loading, ErrorState, StatusBadge, PriorityBadge, EmptyState } from '../../components/ui.jsx';
 import '../../components/roleUi.jsx';
+import { SentimentBadge, SentimentFilter, sentimentRowClass } from '../../components/Sentiment.jsx';
+import { listTicketSentiments, filterBySentiment } from '../../data/sentimentApi.js';
 
 const STATUS_TABS = [
   ['active', 'Open & pending'],
@@ -21,7 +23,10 @@ export default function MyTickets() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? 'active';
   const priority = params.get('priority') ?? 'all';
-  const { data, loading, error } = useQuery(() => listMyAssignedTickets({ status, priority }), [status, priority]);
+  const sentiment = params.get('sentiment') ?? 'all';
+  const { data: assigned, loading, error } = useQuery(() => listMyAssignedTickets({ status, priority }), [status, priority]);
+  const { data: sentiments } = useQuery(listTicketSentiments);
+  const data = assigned && filterBySentiment(assigned, sentiments, sentiment);
 
   const setFilter = (key, value, fallback) => {
     const next = new URLSearchParams(params);
@@ -45,6 +50,7 @@ export default function MyTickets() {
           <option value="medium">Medium</option>
           <option value="low">Low</option>
         </select>
+        <SentimentFilter value={sentiment} onChange={(v) => setFilter('sentiment', v, 'all')} />
       </div>
 
       {loading && !data ? <Loading /> : error ? <ErrorState error={error} /> : data.length === 0 ? (
@@ -58,12 +64,13 @@ export default function MyTickets() {
                 <th scope="col">Customer</th>
                 <th scope="col">Priority</th>
                 <th scope="col">Status</th>
+                <th scope="col">Sentiment</th>
                 <th scope="col">Updated</th>
               </tr>
             </thead>
             <tbody>
               {data.map((t) => (
-                <tr key={t.id} className="clickable" onClick={() => navigate(`/app/tickets/${t.id}`)}>
+                <tr key={t.id} className={`clickable${sentimentRowClass(sentiments?.[t.id])}`} onClick={() => navigate(`/app/tickets/${t.id}`)}>
                   <td>
                     <Link to={`/app/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                     <span className="sub">#{t.number} · {t.category}</span>
@@ -71,6 +78,7 @@ export default function MyTickets() {
                   <td data-label="Customer">{t.customer?.name}<span className="sub">{t.customer?.email}</span></td>
                   <td data-label="Priority"><PriorityBadge priority={t.priority} /></td>
                   <td data-label="Status"><StatusBadge status={t.status} /></td>
+                  <td data-label="Sentiment"><SentimentBadge result={sentiments?.[t.id]} /></td>
                   <td data-label="Updated" className="nowrap">{timeAgo(t.updatedAt)}</td>
                 </tr>
               ))}

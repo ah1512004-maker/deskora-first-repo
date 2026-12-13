@@ -10,6 +10,7 @@ import { useQuery, useAction, useDocumentTitle } from '../../lib/hooks.js';
 import { formatDateTime, CHANNEL_LABELS, STATUS_LABELS, PRIORITY_LABELS } from '../../lib/format.js';
 import { Loading, ErrorState, StatusBadge, PriorityBadge, Avatar, Alert } from '../../components/ui.jsx';
 import TicketConversation from '../../components/TicketConversation.jsx';
+import { SentimentPanel } from '../../components/Sentiment.jsx';
 import {
   FilePicker, AttachmentList, UnassignedBadge, Stars, useConfirm, FieldError,
 } from '../../components/roleUi.jsx';
@@ -160,6 +161,8 @@ export default function AgentTicket() {
               {t.rating && <><dt>Rating</dt><dd><Stars value={t.rating.score} size={14} />{t.rating.comment && <span className="sub">"{t.rating.comment}"</span>}</dd></>}
             </dl>
           </div>
+
+          <SentimentPanel ticketId={t.id} />
 
           <div className="card">
             <h2 className="card-title">Customer</h2>
