@@ -55,6 +55,14 @@ Simulated only (a label, no real channel):
 
 Ticket statuses are `open`, `pending` (waiting on the customer), `resolved` and `closed`. Priorities are `low`, `medium`, `high` and `urgent`. Customers can reply until a ticket is `closed` and can rate a `resolved` or `closed` ticket once (1–5 stars). Ratings feed the CSAT numbers on the dashboards.
 
+### AI smart ticket routing
+
+Every new customer ticket (`customerApi.createRequest` and the public help center form `api.submitHelpRequest`) is assigned automatically by `routeTicketWithAI(ticketId, text)` in `api.js`, called right after the ticket is saved:
+- **Topic**: one of `Billing`, `Technical`, `Account`, `General`, or none. During `npm run dev` with a Gemini key it comes from **Gemini** (see section 5). Otherwise (no key, error, answer slower than 6 s, or `view/index.html`) it comes from the **keyword rules** (`TOPIC_KEYWORDS`, simulated AI).
+- **Agent**: only active users with role `agent`. The one who answered the most tickets on that topic (`db.agentTopics` in `seed.js`), ties go to fewer open tickets. No topic or no agent with that topic: the agent with the fewest open tickets.
+- Saved on the ticket as `ticket.ai` (`source: 'gemini' | 'keywords'`, `topic`, `method`, `agentId`…). The "Assigned by AI" badge (`AiTopicBadge`) and the AI routing card on the ticket page show the topic and its source.
+- **Pass back**: the assigned agent can pass a ticket back (`agentApi.passBackTicket`). It becomes unassigned with `ticket.returned`, an internal note is added, company admins are notified, and they reassign it on Ticket assignment (`PassedBackBadge`).
+
 ## 3. What Exists Now
 
 Every dashboard lives under `/app/<group>/*` inside the shared `AppLayout`: sidebar from `navFor()`, plus notification bell and account menu. Each `pages/dashboards/<Name>Dashboard.jsx` is a small router whose index is the overview page and whose other routes are the feature pages. Ticket links redirect to the shared staff ticket page `/app/tickets/:id` (`pages/agent/AgentTicket.jsx`). The overviews read live numbers from `data/dashboardApi.js`, which calculates everything from the shared database, so they change as soon as anything changes in any role. Every role also has `/app/profile` and `/app/notifications`.
@@ -62,13 +70,13 @@ Every dashboard lives under `/app/<group>/*` inside the shared `AppLayout`: side
 | Dashboard | Overview shows | Feature pages | Data |
 |---|---|---|---|
 | **Super Admin** (`pages/admin/AdminDashboard.jsx`) | Total companies, active subscriptions (trials, suspended), total users, monthly revenue (TRY), 6-month revenue chart, subscriptions by plan, platform statistics, newest companies | `pages/platform/`: Companies (add, suspend, details, approve plan-change requests), Subscription plans (create, edit, remove), Platform users (invite, change role, disable), Payments & revenue, Platform settings | `platformApi.js` |
-| **Company Admin** (`pages/company/CompanyDashboard.jsx`) | Total tickets (new, unassigned), active agents and seats, customer satisfaction, average first response, tickets per day, open/pending/resolved ring chart, agent performance table, recent tickets, CSV export | `pages/company/`: All tickets, Ticket assignment, Team management, Customers (and their tickets), Roles & permissions, Analytics & reports, Subscription & billing (request plan change), Company settings. Also the knowledge base and help-center settings at `/app/knowledge` and `/app/settings` | `companyApi.js` |
-| **Support Agent** (`pages/agent/AgentDashboard.jsx`) | Assigned, pending, resolved (30 days) and urgent tickets, "My queue", personal performance (rank, CSAT, resolution rate, first reply within 4h), tickets solved in the last 7 days | `pages/agent/`: My assigned tickets, My performance. The ticket page has replies, internal notes, status and priority | `agentApi.js` |
+| **Company Admin** (`pages/company/CompanyDashboard.jsx`) | Total tickets (new, unassigned), active agents and seats, customer satisfaction, average first response, tickets per day, open/pending/resolved ring chart, agent performance table, recent tickets, CSV export | `pages/company/`: All tickets, Ticket assignment (incl. tickets passed back by agents), Team management, Customers (and their tickets), Roles & permissions, Analytics & reports, Subscription & billing (request plan change), Company settings. Also the knowledge base and help-center settings at `/app/knowledge` and `/app/settings` | `companyApi.js` |
+| **Support Agent** (`pages/agent/AgentDashboard.jsx`) | Assigned, pending, resolved (30 days) and urgent tickets, "My queue", personal performance (rank, CSAT, resolution rate, first reply within 4h), tickets solved in the last 7 days | `pages/agent/`: My assigned tickets, My performance. The ticket page has replies, internal notes, status, priority, the AI routing card and Pass back | `agentApi.js` |
 | **Customer** (`pages/customer/CustomerDashboard.jsx`) | Help-center style: article search, quick actions, my tickets, open, pending and resolved counts (waiting for rating), recent replies, popular articles | `pages/customer/`: My tickets, Create ticket, one ticket (reply, rate) | `customerApi.js` |
 
 ## 4. Tech & Structure
 
-**Frontend only.** There is no backend, no real database, no external API and no real payment or email. All data lives in the browser's `localStorage`.
+**Frontend only.** There is no backend, no real database, no external API and no real payment or email. All data lives in the browser's `localStorage`. The one exception is optional: during `npm run dev`, the Vite dev server proxies `/api/ai/route-ticket` to the Gemini API for AI ticket routing (`vite.config.js`). The build (`view/index.html`) never calls it.
 
 **Stack** (from `package.json`)
 - React 19 + Vite 8 (`@vitejs/plugin-react`), plain JavaScript (`.jsx`/`.js`), ES modules.
@@ -80,7 +88,8 @@ Every dashboard lives under `/app/<group>/*` inside the shared `AppLayout`: side
 **Folder structure**
 ```
 index.html            Vite entry (blank if double-clicked; not the review file)
-vite.config.js        base './', single-file build to dist/
+vite.config.js        base './', single-file build to dist/, dev-only Gemini proxy
+.env.example          Template for .env.local (GEMINI_API_KEY, GEMINI_MODEL); copy it, never commit .env.local
 view/index.html       Generated review build (never edit by hand)
 view/dashboards.html  Shortcut page linking to the four dashboards
 src/main.jsx          Startup: path→hash redirect, initTheme(), ensureDb(), ensureRoleData(), providers
@@ -153,6 +162,8 @@ src/pages/            Pages, grouped by area (marketing, dashboards, admin, comp
 2. In the repo root, run `npm install` (once, and again when `package.json` changes).
 3. Run `npm run dev` and open http://localhost:5173. The page reloads on every save. Addresses use a `#`, for example `http://localhost:5173/#/roles`.
 
+**Optional: real Gemini for AI ticket routing.** Copy `.env.example` to `.env.local` (git-ignored) and fill in `GEMINI_API_KEY` with your own key. `GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`). Restart `npm run dev`. The key is read only by the Vite dev server and added to the request there; it never reaches the browser or `view/index.html`. Without a key everything still works with the keyword rules. To check, create a ticket as the Customer: the badge ends with "· Gemini" or "· keyword rules (simulated)".
+
 **Before every commit:** run `npm run build`. It rebuilds `view/index.html` from `src`, so teammates can review the work with a double-click. Never edit `view/index.html` by hand.
 
 Log in with the 4 demo account buttons on the Login page, or open #/roles to pick a role without a password.
@@ -195,7 +206,8 @@ Log in with the 4 demo account buttons on the Login page, or open #/roles to pic
 - Work only on the branch you are assigned; check `git branch --show-current` first.
 - Never commit to, push to or work directly on `main`.
 - Keep Deskora strictly frontend-only: React + Vite in the browser.
-- Never add a backend, server, real database, external API, real authentication, real email or real payments.
+- Never add a backend, server, real database, external API, real authentication, real email or real payments. The only exception is the dev-only Gemini proxy for AI ticket routing (`vite.config.js`); keep it optional, with the keyword rules as fallback.
+- Keep API keys only in `.env.local`. Never put a key in code, comments or docs, and never give it a `VITE_` prefix (Vite would ship it to the browser and into `view/index.html`).
 - Read and write data only through `src/data/*Api.js` / `api.js`; never access `localStorage` from pages.
 - Add fake data in `src/data/seed.js` or `src/data/roleData.js`; never create a second mock database.
 - Reuse the shared layouts and components (`AppLayout`, `ui.jsx`, `roleUi.jsx`, `DashboardUi.jsx`) and the `notifyEvents` notifications.
