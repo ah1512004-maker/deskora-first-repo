@@ -8,6 +8,7 @@ import PlatformPlans from '../platform/Plans.jsx';
 import PlatformUsers from '../platform/PlatformUsers.jsx';
 import PlatformPayments from '../platform/Payments.jsx';
 import PlatformSettings from '../platform/PlatformSettings.jsx';
+import PlatformQuality from '../platform/QualityOverview.jsx'; // AI Quality Supervisor (Hassan)
 
 export default function SuperAdminDashboard() {
   return (
@@ -18,6 +19,7 @@ export default function SuperAdminDashboard() {
       <Route path="plans" element={<PlatformPlans />} />
       <Route path="users" element={<PlatformUsers />} />
       <Route path="payments" element={<PlatformPayments />} />
+      <Route path="quality" element={<PlatformQuality />} />
       <Route path="settings" element={<PlatformSettings />} />
       <Route path="*" element={<Navigate to="/app/super-admin" replace />} />
     </Routes>

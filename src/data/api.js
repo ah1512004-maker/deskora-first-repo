@@ -8,6 +8,7 @@ import {
 } from './store.js';
 import { getPlan, planAllows, periodTotal, TRIAL_DAYS } from './plans.js';
 import { ROLES, STAFF_ROLES, NOTIFICATION_TYPES, defaultPrefs } from './roles.js';
+import { callAi, proxyPossible } from './aiClient.js';
 
 const DAY = 86_400_000;
 
@@ -102,7 +103,107 @@ export const notifyEvents = {
   platform: (db, title, body = '', link = '/app/super-admin') => pushNotifications(db, {
     type: 'platform', title, body, link, roles: [ROLES.SUPER_ADMIN],
   }),
+  ticketReturned: (db, t, agent) => pushNotifications(db, {
+    type: 'ticket_assigned', title: `Ticket #${t.number} was passed back`, body: `${agent.name}: not their topic. Assign it to another agent.`,
+    link: '/app/company-admin/assignment', companyId: t.companyId, roles: [ROLES.OWNER, ROLES.ADMIN],
+  }),
 };
+
+/* ───────────────────────── AI smart ticket routing (Gemini, keyword rules as fallback) ───────────────────────── */
+
+const AI_TOPICS = ['Billing', 'Technical', 'Account', 'General'];
+
+const TOPIC_KEYWORDS = {
+  Billing: ['invoice', 'invoices', 'billing', 'bill', 'charge', 'charged', 'charges', 'payment', 'payments', 'pay', 'paid', 'refund', 'price', 'pricing', 'plan', 'subscription', 'receipt', 'card', 'seat', 'seats', 'cost', 'lira'],
+  Technical: ['error', 'errors', 'bug', 'crash', 'crashes', 'api', 'webhook', 'webhooks', 'export', 'import', 'sync', 'slow', 'broken', 'not working', 'fail', 'fails', 'failing', 'integration', 'upload', 'csv', 'timeout', '500', '404'],
+  Account: ['login', 'log in', 'sign in', 'password', 'account', 'two-step', 'two-factor', '2fa', 'locked', 'username', 'profile', 'email address', 'permission', 'permissions', 'invite', 'teammate', 'admin', 'sso'],
+  General: ['question', 'how do i', 'how can i', 'information', 'feedback', 'suggestion', 'idea', 'feature', 'documentation', 'help center'],
+};
+
+/**
+ * Agent experience for smart routing (Anas; updated during team integration).
+ * db.agentTopics holds each agent's earlier history per topic (seeded demo data). From now on every solved
+ * ticket adds 1, ONCE, to the agent who actually handled it: the agent who sent the last reply to the customer
+ * (not simply the latest assignee). The credit is saved as ticket.experienceCredit, so more replies, Resolved ->
+ * Closed, reopening and solving again, a pass back or a reassignment never count the same ticket twice.
+ * Topic: the routing topic (ticket.ai.topic), or the category for older tickets when it is one of the 4 topics.
+ * Call inside mutate() after the status changed. Returns the credit, or null when nothing was counted.
+ */
+export function creditTicketExperience(db, t) {
+  if (t.experienceCredit || (t.status !== 'resolved' && t.status !== 'closed')) return null;
+  const topic = t.ai ? t.ai.topic : (AI_TOPICS.includes(t.category) ? t.category : null);
+  if (!topic) return null;
+  const agentIds = new Set(db.users.filter((u) => u.companyId === t.companyId && u.role === ROLES.AGENT).map((u) => u.id));
+  const last = db.messages
+    .filter((m) => m.ticketId === t.id && m.authorType === 'agent' && !m.internal && agentIds.has(m.authorId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .at(-1);
+  if (!last) return null; // no agent replied: nobody handled it (yet)
+  db.agentTopics ??= {};
+  db.agentTopics[last.authorId] ??= {};
+  db.agentTopics[last.authorId][topic] = (db.agentTopics[last.authorId][topic] ?? 0) + 1;
+  t.experienceCredit = { agentId: last.authorId, topic, at: now() };
+  return t.experienceCredit;
+}
+
+/**
+ * Reads a new, saved ticket and assigns it. Call it after the ticket is saved (not inside mutate()).
+ * Topic: Gemini through the shared local AI proxy (task "route-ticket" in server/aiTasks.js, key added server-side).
+ * No proxy (view/index.html, no key), an error or a slow answer: the keyword rules below.
+ * Topic found: the active agent who answered the most tickets on it (tie: fewer open tickets).
+ * No topic or no agent with that topic: the active agent with the fewest open tickets.
+ */
+export async function routeTicketWithAI(ticketId, text) {
+  let topic = null;
+  let keywords = [];
+  let source = 'keywords';
+  let model = null;
+
+  // Gemini through the team's shared local AI proxy (server/aiProxy.js, task "route-ticket").
+  // The proxy checks the answer is one of the 4 topics or none; any error falls back to the keyword rules.
+  if (proxyPossible()) {
+    try {
+      const answer = await callAi('route-ticket', { text: String(text ?? '').slice(0, 4000) }, { timeout: 8000 });
+      topic = AI_TOPICS.includes(answer.topic) ? answer.topic : null;
+      source = 'gemini';
+      model = answer.model ?? null;
+    } catch {
+      // No proxy or key, rate limit, Gemini error or too slow: keyword rules below.
+    }
+  }
+
+  if (source === 'keywords') {
+    const words = String(text ?? '').toLowerCase();
+    // Whole words only, so "pay" does not match "display". Keywords hold only letters, digits, spaces and "-".
+    const has = (kw) => new RegExp(`(^|[^a-z0-9])${kw}([^a-z0-9]|$)`).test(words);
+    for (const [name, list] of Object.entries(TOPIC_KEYWORDS)) {
+      const found = list.filter(has);
+      if (found.length > keywords.length) { topic = name; keywords = found; }
+    }
+  }
+
+  return mutate((db) => {
+    const ticket = db.tickets.find((t) => t.id === ticketId);
+    // Someone may have assigned it while we waited for the answer.
+    if (!ticket || ticket.assigneeId) return ticket?.ai ?? null;
+    const agents = db.users
+      .filter((u) => u.companyId === ticket.companyId && u.role === ROLES.AGENT && u.status === 'active')
+      .map((u) => ({
+        u,
+        answered: topic ? db.agentTopics?.[u.id]?.[topic] ?? 0 : 0,
+        open: db.tickets.filter((t) => t.assigneeId === u.id && (t.status === 'open' || t.status === 'pending')).length,
+      }));
+    const experts = agents.filter((a) => a.answered > 0).sort((a, b) => b.answered - a.answered || a.open - b.open);
+    const pick = experts[0] ?? [...agents].sort((a, b) => a.open - b.open)[0];
+    if (pick) ticket.assigneeId = pick.u.id;
+    ticket.ai = {
+      simulated: source !== 'gemini', source, model, topic, keywords, method: experts.length ? 'expert' : 'fallback',
+      agentId: pick?.u.id ?? null, agentName: pick?.u.name ?? null, answered: pick?.answered ?? 0, openTickets: pick?.open ?? 0, at: now(),
+    };
+    notifyEvents.ticketAssigned(db, ticket);
+    return ticket.ai;
+  });
+}
 
 function requireRole(user, roles) {
   if (!roles.includes(user.role)) fail('You do not have permission to do that.');
@@ -333,7 +434,8 @@ export async function listMyTickets() {
   return db.tickets
     .filter((t) => t.customerId === user.customerId)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map((t) => ({
+    // Staff-only AI data (routing, quality review, experience) is never sent to customers.
+    .map(({ ai, aiReview, qualityAlertedAt, returned, experienceCredit, ...t }) => ({
       ...t,
       rating: t.rating ?? null,
       messages: db.messages.filter((m) => m.ticketId === t.id && !m.internal).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
@@ -579,6 +681,7 @@ export async function replyToTicket(id, { body, internal = false, status }) {
     t.updatedAt = now();
     if (!internal) notifyEvents.agentReplied(db, t);
     if (t.status !== oldStatus && ['resolved', 'closed'].includes(t.status)) notifyEvents.statusChanged(db, t);
+    creditTicketExperience(db, t);
   });
 }
 
@@ -872,7 +975,7 @@ export async function submitHelpRequest(slug, { name, email, subject, body }) {
   if (!isEmail(clean(email))) fail('Enter a valid email so we can reply.');
   if (!clean(subject)) fail('Add a subject.');
   if (!clean(body)) fail('Tell us how we can help.');
-  return mutate((db) => {
+  const created = mutate((db) => {
     const c = companyBySlug(db, slug);
     const customer = findOrCreateCustomer(db, c.id, name, email);
     const ticket = {
@@ -882,8 +985,10 @@ export async function submitHelpRequest(slug, { name, email, subject, body }) {
     db.tickets.push(ticket);
     db.messages.push({ id: uid('m'), ticketId: ticket.id, authorType: 'customer', authorId: customer.id, body: clean(body), internal: false, createdAt: now() });
     notifyEvents.newTicket(db, ticket);
-    return { number: ticket.number };
+    return ticket;
   });
+  await routeTicketWithAI(created.id, `${created.subject}\n${clean(body)}`);
+  return { number: created.number };
 }
 
 /** A customer checks their own request with its number and their email. Internal notes are never returned. */

@@ -12,6 +12,7 @@ import CompanyRoles from '../company/RolesPermissions.jsx';
 import CompanyAnalytics from '../company/Analytics.jsx';
 import CompanySubscription from '../company/Subscription.jsx';
 import CompanySettings from '../company/CompanySettings.jsx';
+import CompanyQuality from '../company/QualitySupervisor.jsx'; // AI Quality Supervisor (Hassan)
 
 export default function CompanyAdminDashboard() {
   return (
@@ -25,6 +26,7 @@ export default function CompanyAdminDashboard() {
       <Route path="customers/:id" element={<CompanyCustomerTickets />} />
       <Route path="roles" element={<CompanyRoles />} />
       <Route path="analytics" element={<CompanyAnalytics />} />
+      <Route path="quality" element={<CompanyQuality />} />
       <Route path="subscription" element={<CompanySubscription />} />
       <Route path="settings" element={<CompanySettings />} />
       <Route path="*" element={<Navigate to="/app/company-admin" replace />} />

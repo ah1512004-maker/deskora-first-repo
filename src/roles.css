@@ -21,6 +21,15 @@
 .rx-unassigned { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.55rem; border: 1px dashed var(--critical); border-radius: 999px; color: var(--critical); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
 .table tr.rx-row-unassigned td:first-child { box-shadow: inset 3px 0 0 var(--critical); }
 
+/* AI smart ticket routing (simulated) */
+/* Inline (not flex) so a long label wraps like text in narrow table cells. */
+.rx-ai, .rx-passed-back { display: inline; padding: 0.12rem 0.5rem; border-radius: 6px; font-size: 0.76rem; font-weight: 600; line-height: 1.7; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.rx-ai svg, .rx-passed-back svg { display: inline; vertical-align: -2px; margin-right: 0.25rem; }
+.rx-ai { background: var(--accent-soft); color: var(--accent); }
+.rx-ai-sim { font-weight: 500; opacity: 0.8; }
+.rx-passed-back { border: 1px dashed var(--warn); background: var(--warn-bg); color: var(--warn); }
+.rx-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+
 /* Form errors */
 .rx-field-error { color: var(--critical); font-size: 0.83rem; margin-top: 0.3rem; }
 .field input[aria-invalid="true"], .field select[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--critical); }
@@ -33,7 +42,8 @@
 
 /* Layout helpers */
 .rx-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; margin-bottom: 1.25rem; }
-.rx-grid-wide { grid-template-columns: 2fr 1fr; }
+.rx-grid-wide { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } /* minmax(0, …): a wide table must not push the page wider */
+.rx-grid-wide .card.flush { overflow-x: auto; }
 .rx-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; align-items: start; }
 .rx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .rx-gap { margin-bottom: 1.25rem; }

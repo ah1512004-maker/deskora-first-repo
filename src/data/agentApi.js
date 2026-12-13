@@ -3,7 +3,7 @@
 // Company admins can also open a ticket here (it is a shared inbox).
 
 import { mutate, uid } from './store.js';
-import { notifyEvents } from './api.js';
+import { notifyEvents, creditTicketExperience } from './api.js';
 import {
   memberSession, fail, clean, now, average, byNewest, decorateTicket, ticketThread, cleanAttachments,
   firstResponseMs, TICKET_STATUSES, TICKET_PRIORITIES,
@@ -87,6 +87,25 @@ export async function setTicketStatus(id, status) {
     else delete t.resolvedAt;
     t.updatedAt = now();
     if (before !== status) notifyEvents.statusChanged(db, t);
+    creditTicketExperience(db, t); // smart routing: count the solved ticket once
+  });
+}
+
+/** The assigned agent hands the ticket back (not their topic). It becomes unassigned for the company admin to reassign. */
+export async function passBackTicket(id) {
+  const { user, company } = memberSession(['agent']);
+  mutate((db) => {
+    const t = findTicket(db, id, company.id);
+    if (t.assigneeId !== user.id) fail('Only the agent assigned to this ticket can pass it back.');
+    if (t.status !== 'open' && t.status !== 'pending') fail('Only open or pending tickets can be passed back.');
+    t.assigneeId = null;
+    t.returned = { byId: user.id, byName: user.name, at: now() };
+    t.updatedAt = now();
+    db.messages.push({
+      id: uid('m'), ticketId: id, authorType: 'agent', authorId: user.id, internal: true, createdAt: now(),
+      body: `Passed back to the company admin: not my topic${t.ai?.topic ? ` (${t.ai.topic})` : ''}. Please assign it to another agent.`,
+    });
+    notifyEvents.ticketReturned(db, t, user);
   });
 }
 

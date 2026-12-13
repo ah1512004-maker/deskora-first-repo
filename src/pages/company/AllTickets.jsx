@@ -6,16 +6,20 @@ import { formatDate } from '../../lib/format.js';
 import {
   PageHeader, Loading, ErrorState, StatusBadge, PriorityBadge, Avatar, EmptyState,
 } from '../../components/ui.jsx';
-import { UnassignedBadge } from '../../components/roleUi.jsx';
+import { UnassignedBadge, AiTopicBadge, PassedBackBadge } from '../../components/roleUi.jsx';
+import { SentimentBadge, SentimentFilter, sentimentRowClass } from '../../components/Sentiment.jsx';
+import { listTicketSentiments, filterBySentiment } from '../../data/sentimentApi.js';
 
-const DEFAULTS = { q: '', status: 'all', priority: 'all', agent: 'all' };
+const DEFAULTS = { q: '', status: 'all', priority: 'all', agent: 'all', sentiment: 'all' };
 
 export default function AllTickets() {
   useDocumentTitle('All tickets');
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const filters = Object.fromEntries(Object.entries(DEFAULTS).map(([k, d]) => [k, params.get(k) ?? d]));
-  const { data: tickets, loading, error } = useQuery(() => listCompanyTickets(filters), [params.toString()]);
+  const { data: allTickets, loading, error } = useQuery(() => listCompanyTickets(filters), [params.toString()]);
+  const { data: sentiments } = useQuery(listTicketSentiments);
+  const tickets = allTickets && filterBySentiment(allTickets, sentiments, filters.sentiment);
   const { data: agents } = useQuery(listAssignableAgents);
 
   const setFilter = (key, value) => {
@@ -57,6 +61,7 @@ export default function AllTickets() {
           <option value="none">Unassigned</option>
           {agents?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
+        <SentimentFilter value={filters.sentiment} onChange={(v) => setFilter('sentiment', v)} />
       </div>
 
       {loading && !tickets ? <Loading /> : error ? <ErrorState error={error} /> : tickets.length === 0 ? (
@@ -72,25 +77,28 @@ export default function AllTickets() {
                 <th scope="col">Assigned agent</th>
                 <th scope="col">Priority</th>
                 <th scope="col">Status</th>
+                <th scope="col">Sentiment</th>
                 <th scope="col">Date</th>
               </tr>
             </thead>
             <tbody>
               {tickets.map((t) => (
-                <tr key={t.id} className={`clickable${t.assigneeId ? '' : ' rx-row-unassigned'}`} onClick={() => open(t)}>
+                <tr key={t.id} className={`clickable${t.assigneeId ? '' : ' rx-row-unassigned'}${sentimentRowClass(sentiments?.[t.id])}`} onClick={() => open(t)}>
                   <td className="nowrap">#{t.number}</td>
                   <td data-label="Subject">
                     <Link to={`/app/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                     <span className="sub">{t.category}</span>
+                    {t.ai && <span className="rx-badges"><AiTopicBadge ticket={t} /></span>}
                   </td>
                   <td data-label="Customer">{t.customer?.name}<span className="sub">{t.customer?.email}</span></td>
                   <td data-label="Assigned agent">
                     {t.assignee
                       ? <span className="who"><Avatar name={t.assignee.name} color={t.assignee.color} size={24} />{t.assignee.name}</span>
-                      : <UnassignedBadge />}
+                      : t.returned ? <PassedBackBadge ticket={t} /> : <UnassignedBadge />}
                   </td>
                   <td data-label="Priority"><PriorityBadge priority={t.priority} /></td>
                   <td data-label="Status"><StatusBadge status={t.status} /></td>
+                  <td data-label="Sentiment"><SentimentBadge result={sentiments?.[t.id]} /></td>
                   <td data-label="Date" className="nowrap">{formatDate(t.createdAt)}</td>
                 </tr>
               ))}

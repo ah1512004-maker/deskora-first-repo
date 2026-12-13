@@ -1,18 +1,40 @@
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth.jsx';
+import { useToast } from '../../lib/toast.jsx';
 import { roleGroup } from '../../data/roles.js';
-import { ArrowLeft, Send, StickyNote, Lock } from 'lucide-react';
+import { ArrowLeft, Send, StickyNote, Lock, Undo2 } from 'lucide-react';
 import {
-  getAgentTicket, sendAgentReply, addInternalNote, setTicketStatus, setTicketPriority,
+  getAgentTicket, sendAgentReply, addInternalNote, setTicketStatus, setTicketPriority, passBackTicket,
 } from '../../data/agentApi.js';
 import { useQuery, useAction, useDocumentTitle } from '../../lib/hooks.js';
 import { formatDateTime, CHANNEL_LABELS, STATUS_LABELS, PRIORITY_LABELS } from '../../lib/format.js';
 import { Loading, ErrorState, StatusBadge, PriorityBadge, Avatar, Alert } from '../../components/ui.jsx';
 import TicketConversation from '../../components/TicketConversation.jsx';
+import { SentimentPanel } from '../../components/Sentiment.jsx';
 import {
-  FilePicker, AttachmentList, UnassignedBadge, Stars, useConfirm, FieldError,
+  FilePicker, AttachmentList, UnassignedBadge, Stars, useConfirm, FieldError, AiTopicBadge, PassedBackBadge, assignmentMethod,
 } from '../../components/roleUi.jsx';
+// AI Quality Supervisor (Hassan): pre-send reply check and the ticket's quality review.
+import { ReplyCheck, TicketQualityCard } from '../../components/QualityUi.jsx';
+import { alertIfPoorQuality, reviewSolvedTicketWithAi } from '../../data/qualityApi.js';
+
+/** Marks the ticket solved, then lets the simulated quality reviewer alert admins about a Poor score. */
+async function setStatusAndReview(id, s) {
+  await setTicketStatus(id, s);
+  if (s === 'resolved' || s === 'closed') {
+    await reviewSolvedTicketWithAi(id); // real AI when available; keeps the simulated review otherwise
+    await alertIfPoorQuality(id);
+  }
+}
+
+const METHOD_LABELS = { ai: 'AI (the recommended agent)', manual: 'Manual (assigned by a person)', unassigned: 'Unassigned (waiting for the company admin)' };
+
+function aiReason(ai) {
+  if (!ai.agentName) return 'No active agent was available, so the ticket waits for the company admin.';
+  if (ai.method === 'expert') return `${ai.agentName} has answered the most ${ai.topic} tickets (${ai.answered}). Ties go to the agent with fewer open tickets.`;
+  return `${ai.topic ? `No agent has answered ${ai.topic} tickets yet` : 'No clear topic was found'}, so it went to the agent with the fewest open tickets: ${ai.agentName} (${ai.openTickets}).`;
+}
 
 function Composer({ ticket }) {
   const [mode, setMode] = useState('reply');
@@ -71,6 +93,7 @@ function Composer({ ticket }) {
       />
       <FieldError>{fieldError}</FieldError>
       {!isNote && <FilePicker files={files} onChange={setFiles} />}
+      {!isNote && <ReplyCheck ticketId={ticket.id} body={body} onUse={(text) => { setBody(text); setFieldError(''); }} />}
       <Alert>{send.error}</Alert>
       <Alert kind="success">{sentNote}</Alert>
       <div className="composer-foot">
@@ -103,10 +126,12 @@ export default function AgentTicket() {
   const { data, loading, error } = useQuery(() => getAgentTicket(id), [id]);
   useDocumentTitle(data ? `#${data.ticket.number} ${data.ticket.subject}` : 'Ticket');
   const [dialog, ask] = useConfirm();
-  const status = useAction((s) => setTicketStatus(id, s));
+  const status = useAction((s) => setStatusAndReview(id, s));
   const priority = useAction((p) => setTicketPriority(id, p));
 
   const { me } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
   // Company admins open tickets from "All tickets", agents from "My tickets".
   const backTo = location.state?.from ?? (roleGroup(me.user.role) === 'company-admin' ? '/app/company-admin/tickets' : '/app/agent/tickets');
   const back = <Link to={backTo} className="back-link"><ArrowLeft size={16} aria-hidden="true" /> Back to tickets</Link>;
@@ -120,12 +145,24 @@ export default function AgentTicket() {
         title: `Close ticket #${t.number}?`,
         message: 'A closed ticket is finished. The customer can no longer reply to it and must open a new ticket. You can reopen it later.',
         confirmLabel: 'Close ticket',
-        onConfirm: () => setTicketStatus(id, 'closed'),
+        onConfirm: () => setStatusAndReview(id, 'closed'),
       });
     } else {
       status.run(s);
     }
   };
+  const canPassBack = roleGroup(me.user.role) === 'agent' && t.assigneeId === me.user.id && (t.status === 'open' || t.status === 'pending');
+  const passBack = () => ask({
+    title: `Pass back ticket #${t.number}?`,
+    message: 'The ticket leaves your list and goes back to the company admin, who will assign it to another agent.',
+    confirmLabel: 'Pass back',
+    danger: false,
+    onConfirm: async () => {
+      await passBackTicket(id);
+      toast(`Ticket #${t.number} was passed back to the company admin.`);
+      navigate('/app/agent/tickets');
+    },
+  });
 
   return (
     <>
@@ -155,11 +192,40 @@ export default function AgentTicket() {
             <Segment label="Priority" prefix="priority" options={['low', 'medium', 'high', 'urgent']} labels={PRIORITY_LABELS} value={t.priority} onChange={(p) => priority.run(p)} busy={priority.busy} />
             <Alert>{status.error || priority.error}</Alert>
             <dl className="rx-kv">
-              <dt>Assigned to</dt><dd>{t.assignee ? t.assignee.name : <UnassignedBadge />}</dd>
+              <dt>Assigned to</dt><dd>{t.assignee ? t.assignee.name : t.returned ? <PassedBackBadge ticket={t} /> : <UnassignedBadge />}</dd>
               <dt>Category</dt><dd>{t.category}</dd>
               {t.rating && <><dt>Rating</dt><dd><Stars value={t.rating.score} size={14} />{t.rating.comment && <span className="sub">"{t.rating.comment}"</span>}</dd></>}
             </dl>
+            {canPassBack && (
+              <div>
+                <button type="button" className="btn btn-outline btn-sm" onClick={passBack}><Undo2 size={15} aria-hidden="true" /> Pass back</button>
+                <p className="muted small" style={{ marginTop: '0.35rem' }}>Not your topic? The company admin will assign it to another agent.</p>
+              </div>
+            )}
           </div>
+
+          <SentimentPanel ticketId={t.id} />
+
+          <TicketQualityCard ticketId={t.id} />
+
+          {t.ai && (
+            <div className="card">
+              <h2 className="card-title rx-gap">AI routing</h2>
+              <p className="rx-gap"><AiTopicBadge ticket={t} /></p>
+              <dl className="rx-kv">
+                <dt>Source</dt>
+                <dd>{t.ai.source === 'gemini' ? `Gemini${t.ai.model ? ` (${t.ai.model})` : ''}` : 'Keyword rules (simulated)'}</dd>
+                <dt>Topic</dt>
+                <dd>{t.ai.topic ?? 'No clear topic'}{t.ai.source !== 'gemini' && t.ai.keywords.length > 0 && <span className="sub">Matched words: {t.ai.keywords.join(', ')}</span>}</dd>
+                <dt>AI recommended</dt><dd>{t.ai.agentName ?? 'No agent'}<span className="sub">{formatDateTime(t.ai.at ?? t.createdAt)}</span></dd>
+                <dt>Why (AI)</dt><dd>{aiReason(t.ai)}</dd>
+                <dt>Assigned now</dt><dd>{t.assignee ? t.assignee.name : 'Nobody'}</dd>
+                <dt>Assignment</dt><dd>{METHOD_LABELS[assignmentMethod(t)]}</dd>
+                {t.returned && <><dt>Passed back</dt><dd>by {t.returned.byName}<span className="sub">{formatDateTime(t.returned.at)}</span></dd></>}
+              </dl>
+              {t.ai.source !== 'gemini' && <p className="muted small" style={{ marginTop: '0.6rem' }}>Gemini was not used, so keyword rules found the topic.</p>}
+            </div>
+          )}
 
           <div className="card">
             <h2 className="card-title">Customer</h2>
