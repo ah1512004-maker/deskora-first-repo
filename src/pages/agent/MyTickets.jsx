@@ -4,7 +4,7 @@ import { listMyAssignedTickets } from '../../data/agentApi.js';
 import { useQuery, useDocumentTitle } from '../../lib/hooks.js';
 import { timeAgo } from '../../lib/format.js';
 import { PageHeader, Loading, ErrorState, StatusBadge, PriorityBadge, EmptyState } from '../../components/ui.jsx';
-import '../../components/roleUi.jsx';
+import { AiTopicBadge } from '../../components/roleUi.jsx';
 
 const STATUS_TABS = [
   ['active', 'Open & pending'],
@@ -67,6 +67,7 @@ export default function MyTickets() {
                   <td>
                     <Link to={`/app/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                     <span className="sub">#{t.number} · {t.category}</span>
+                    {t.ai && <span className="rx-badges"><AiTopicBadge ticket={t} /></span>}
                   </td>
                   <td data-label="Customer">{t.customer?.name}<span className="sub">{t.customer?.email}</span></td>
                   <td data-label="Priority"><PriorityBadge priority={t.priority} /></td>

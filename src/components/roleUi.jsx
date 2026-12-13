@@ -2,7 +2,7 @@
 // form errors, demo file picker, attachment list, stars and number helpers.
 
 import { useState } from 'react';
-import { Paperclip, Star, X, Upload } from 'lucide-react';
+import { Paperclip, Star, X, Upload, Sparkles, Undo2 } from 'lucide-react';
 import { Modal, Alert } from './ui.jsx';
 import '../roles.css';
 
@@ -49,6 +49,25 @@ export function InvoiceStatusBadge({ status }) {
 
 export function UnassignedBadge() {
   return <span className="rx-unassigned">Unassigned</span>;
+}
+
+/** The topic the AI found (Gemini or the keyword rules), and whether the current agent is still the AI's choice. */
+export function AiTopicBadge({ ticket }) {
+  if (!ticket?.ai) return null;
+  const byAi = ticket.ai.agentId && ticket.assigneeId === ticket.ai.agentId;
+  const gemini = ticket.ai.source === 'gemini';
+  return (
+    <span className="rx-ai" title={gemini ? 'Topic found by Gemini' : 'Topic found by keyword rules (simulated AI)'}>
+      <Sparkles size={12} aria-hidden="true" />
+      {byAi ? 'Assigned by AI' : 'AI topic'} · {ticket.ai.topic ?? 'No topic'} <span className="rx-ai-sim">· {gemini ? 'Gemini' : 'keyword rules (simulated)'}</span>
+    </span>
+  );
+}
+
+/** Shown while a ticket an agent passed back is waiting for a new agent. */
+export function PassedBackBadge({ ticket }) {
+  if (!ticket?.returned || ticket.assigneeId) return null;
+  return <span className="rx-passed-back"><Undo2 size={12} aria-hidden="true" /> Passed back by {ticket.returned.byName}</span>;
 }
 
 /* ───────────── Forms ───────────── */

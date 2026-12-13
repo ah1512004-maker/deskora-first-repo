@@ -6,7 +6,7 @@ import { formatDate } from '../../lib/format.js';
 import {
   PageHeader, Loading, ErrorState, StatusBadge, PriorityBadge, Avatar, EmptyState,
 } from '../../components/ui.jsx';
-import { UnassignedBadge } from '../../components/roleUi.jsx';
+import { UnassignedBadge, AiTopicBadge, PassedBackBadge } from '../../components/roleUi.jsx';
 
 const DEFAULTS = { q: '', status: 'all', priority: 'all', agent: 'all' };
 
@@ -82,12 +82,13 @@ export default function AllTickets() {
                   <td data-label="Subject">
                     <Link to={`/app/tickets/${t.id}`} className="ticket-link" onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                     <span className="sub">{t.category}</span>
+                    {t.ai && <span className="rx-badges"><AiTopicBadge ticket={t} /></span>}
                   </td>
                   <td data-label="Customer">{t.customer?.name}<span className="sub">{t.customer?.email}</span></td>
                   <td data-label="Assigned agent">
                     {t.assignee
                       ? <span className="who"><Avatar name={t.assignee.name} color={t.assignee.color} size={24} />{t.assignee.name}</span>
-                      : <UnassignedBadge />}
+                      : t.returned ? <PassedBackBadge ticket={t} /> : <UnassignedBadge />}
                   </td>
                   <td data-label="Priority"><PriorityBadge priority={t.priority} /></td>
                   <td data-label="Status"><StatusBadge status={t.status} /></td>

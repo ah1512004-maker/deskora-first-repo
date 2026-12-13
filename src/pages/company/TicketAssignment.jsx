@@ -7,7 +7,7 @@ import { timeAgo } from '../../lib/format.js';
 import {
   PageHeader, Loading, ErrorState, StatusBadge, PriorityBadge, EmptyState, Alert, Avatar,
 } from '../../components/ui.jsx';
-import { UnassignedBadge, Bars } from '../../components/roleUi.jsx';
+import { UnassignedBadge, Bars, AiTopicBadge, PassedBackBadge } from '../../components/roleUi.jsx';
 
 export default function TicketAssignment() {
   useDocumentTitle('Ticket assignment');
@@ -26,13 +26,15 @@ export default function TicketAssignment() {
   if (error) return <ErrorState error={error} />;
 
   const unassigned = queue.filter((t) => !t.assigneeId).length;
+  const passedBack = queue.filter((t) => !t.assigneeId && t.returned).length;
   const rows = onlyUnassigned ? queue.filter((t) => !t.assigneeId) : queue;
 
   return (
     <>
       <PageHeader
         title="Ticket assignment"
-        subtitle={unassigned ? `${unassigned} open ${unassigned === 1 ? 'ticket needs' : 'tickets need'} an agent.` : 'Every open ticket has an agent.'}
+        subtitle={(unassigned ? `${unassigned} open ${unassigned === 1 ? 'ticket needs' : 'tickets need'} an agent.` : 'Every open ticket has an agent.')
+          + (passedBack ? ` ${passedBack} passed back by ${passedBack === 1 ? 'an agent' : 'agents'}: choose another agent.` : '')}
       />
       <Alert kind="success">{notice}</Alert>
       <Alert>{assign.error}</Alert>
@@ -61,7 +63,8 @@ export default function TicketAssignment() {
                       <td>
                         <Link to={`/app/tickets/${t.id}`} className="ticket-link">#{t.number} {t.subject}</Link>
                         <span className="sub">{t.customer?.name} · {timeAgo(t.createdAt)}</span>
-                        {!t.assigneeId && <span style={{ display: 'block', marginTop: '0.3rem' }}><UnassignedBadge /></span>}
+                        {!t.assigneeId && !t.returned && <span style={{ display: 'block', marginTop: '0.3rem' }}><UnassignedBadge /></span>}
+                        {(t.ai || t.returned) && <span className="rx-badges"><PassedBackBadge ticket={t} /><AiTopicBadge ticket={t} /></span>}
                       </td>
                       <td data-label="Priority"><PriorityBadge priority={t.priority} /></td>
                       <td data-label="Status"><StatusBadge status={t.status} /></td>
@@ -74,7 +77,11 @@ export default function TicketAssignment() {
                         >
                           {!t.assigneeId && <option value="">Choose an agent…</option>}
                           {t.assigneeId && !agents?.some((a) => a.id === t.assigneeId) && <option value={t.assigneeId}>{t.assignee?.name ?? 'Inactive agent'}</option>}
-                          {agents?.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.openTickets} open)</option>)}
+                          {agents?.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name} ({a.openTickets} open){!t.assigneeId && t.returned?.byId === a.id ? ' · passed it back' : ''}
+                            </option>
+                          ))}
                         </select>
                       </td>
                     </tr>

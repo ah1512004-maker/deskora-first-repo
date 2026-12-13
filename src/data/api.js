@@ -102,7 +102,93 @@ export const notifyEvents = {
   platform: (db, title, body = '', link = '/app/super-admin') => pushNotifications(db, {
     type: 'platform', title, body, link, roles: [ROLES.SUPER_ADMIN],
   }),
+  ticketReturned: (db, t, agent) => pushNotifications(db, {
+    type: 'ticket_assigned', title: `Ticket #${t.number} was passed back`, body: `${agent.name}: not their topic. Assign it to another agent.`,
+    link: '/app/company-admin/assignment', companyId: t.companyId, roles: [ROLES.OWNER, ROLES.ADMIN],
+  }),
 };
+
+/* ───────────────────────── AI smart ticket routing (Gemini, keyword rules as fallback) ───────────────────────── */
+
+const AI_TOPICS = ['Billing', 'Technical', 'Account', 'General'];
+
+const TOPIC_KEYWORDS = {
+  Billing: ['invoice', 'invoices', 'billing', 'bill', 'charge', 'charged', 'charges', 'payment', 'payments', 'pay', 'paid', 'refund', 'price', 'pricing', 'plan', 'subscription', 'receipt', 'card', 'seat', 'seats', 'cost', 'lira'],
+  Technical: ['error', 'errors', 'bug', 'crash', 'crashes', 'api', 'webhook', 'webhooks', 'export', 'import', 'sync', 'slow', 'broken', 'not working', 'fail', 'fails', 'failing', 'integration', 'upload', 'csv', 'timeout', '500', '404'],
+  Account: ['login', 'log in', 'sign in', 'password', 'account', 'two-step', 'two-factor', '2fa', 'locked', 'username', 'profile', 'email address', 'permission', 'permissions', 'invite', 'teammate', 'admin', 'sso'],
+  General: ['question', 'how do i', 'how can i', 'information', 'feedback', 'suggestion', 'idea', 'feature', 'documentation', 'help center'],
+};
+
+/**
+ * Reads a new, saved ticket and assigns it. Call it after the ticket is saved (not inside mutate()).
+ * Topic: Gemini through the local dev-server proxy (/api/ai/route-ticket, key added server-side).
+ * No proxy (view/index.html, no key), an error or a slow answer: the keyword rules below.
+ * Topic found: the active agent who answered the most tickets on it (tie: fewer open tickets).
+ * No topic or no agent with that topic: the active agent with the fewest open tickets.
+ */
+export async function routeTicketWithAI(ticketId, text) {
+  let topic = null;
+  let keywords = [];
+  let source = 'keywords';
+  let model = null;
+
+  if (typeof __GEMINI_PROXY__ !== 'undefined' && __GEMINI_PROXY__) {
+    const prompt = 'Classify this customer support ticket into exactly one topic: Billing, Technical, Account, General, or None if none fits. '
+      + `Reply with only that one word.\n\nTicket:\n${String(text ?? '').slice(0, 4000)}`;
+    try {
+      const res = await fetch('/api/ai/route-ticket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }),
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const answer = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('').toLowerCase().replace(/[^a-z]/g, '');
+        // Only an allowed word is accepted; anything else falls back to the keyword rules.
+        if (answer === 'none' || AI_TOPICS.some((t) => t.toLowerCase() === answer)) {
+          topic = AI_TOPICS.find((t) => t.toLowerCase() === answer) ?? null;
+          source = 'gemini';
+          model = data.modelVersion ?? null;
+        }
+      }
+    } catch {
+      // Offline, blocked or too slow: keyword rules below.
+    }
+  }
+
+  if (source === 'keywords') {
+    const words = String(text ?? '').toLowerCase();
+    // Whole words only, so "pay" does not match "display". Keywords hold only letters, digits, spaces and "-".
+    const has = (kw) => new RegExp(`(^|[^a-z0-9])${kw}([^a-z0-9]|$)`).test(words);
+    for (const [name, list] of Object.entries(TOPIC_KEYWORDS)) {
+      const found = list.filter(has);
+      if (found.length > keywords.length) { topic = name; keywords = found; }
+    }
+  }
+
+  return mutate((db) => {
+    const ticket = db.tickets.find((t) => t.id === ticketId);
+    // Someone may have assigned it while we waited for the answer.
+    if (!ticket || ticket.assigneeId) return ticket?.ai ?? null;
+    const agents = db.users
+      .filter((u) => u.companyId === ticket.companyId && u.role === ROLES.AGENT && u.status === 'active')
+      .map((u) => ({
+        u,
+        answered: topic ? db.agentTopics?.[u.id]?.[topic] ?? 0 : 0,
+        open: db.tickets.filter((t) => t.assigneeId === u.id && (t.status === 'open' || t.status === 'pending')).length,
+      }));
+    const experts = agents.filter((a) => a.answered > 0).sort((a, b) => b.answered - a.answered || a.open - b.open);
+    const pick = experts[0] ?? [...agents].sort((a, b) => a.open - b.open)[0];
+    if (pick) ticket.assigneeId = pick.u.id;
+    ticket.ai = {
+      simulated: source !== 'gemini', source, model, topic, keywords, method: experts.length ? 'expert' : 'fallback',
+      agentId: pick?.u.id ?? null, agentName: pick?.u.name ?? null, answered: pick?.answered ?? 0, openTickets: pick?.open ?? 0, at: now(),
+    };
+    notifyEvents.ticketAssigned(db, ticket);
+    return ticket.ai;
+  });
+}
 
 function requireRole(user, roles) {
   if (!roles.includes(user.role)) fail('You do not have permission to do that.');
@@ -872,7 +958,7 @@ export async function submitHelpRequest(slug, { name, email, subject, body }) {
   if (!isEmail(clean(email))) fail('Enter a valid email so we can reply.');
   if (!clean(subject)) fail('Add a subject.');
   if (!clean(body)) fail('Tell us how we can help.');
-  return mutate((db) => {
+  const created = mutate((db) => {
     const c = companyBySlug(db, slug);
     const customer = findOrCreateCustomer(db, c.id, name, email);
     const ticket = {
@@ -882,8 +968,10 @@ export async function submitHelpRequest(slug, { name, email, subject, body }) {
     db.tickets.push(ticket);
     db.messages.push({ id: uid('m'), ticketId: ticket.id, authorType: 'customer', authorId: customer.id, body: clean(body), internal: false, createdAt: now() });
     notifyEvents.newTicket(db, ticket);
-    return { number: ticket.number };
+    return ticket;
   });
+  await routeTicketWithAI(created.id, `${created.subject}\n${clean(body)}`);
+  return { number: created.number };
 }
 
 /** A customer checks their own request with its number and their email. Internal notes are never returned. */

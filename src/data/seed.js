@@ -210,6 +210,12 @@ export async function upgradeSeed(db) {
   db.passwordResets ??= [];
   db.contactMessages ??= [];
   db.users.forEach((u) => { u.prefs ??= defaultPrefs(); });
+  // How many tickets each Acme agent has answered per topic (AI ticket routing uses this).
+  // Kept by agent id because u_deniz is added later by roleData.js.
+  db.agentTopics ??= {
+    u_lena: { Technical: 18, Account: 11, General: 6, Billing: 3 },
+    u_deniz: { Billing: 15, Account: 11, Technical: 4, General: 2 },
+  };
 
   if (!db.users.some((u) => u.id === 'u_super')) {
     db.users.push({
