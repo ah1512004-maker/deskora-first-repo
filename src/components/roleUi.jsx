@@ -51,10 +51,16 @@ export function UnassignedBadge() {
   return <span className="rx-unassigned">Unassigned</span>;
 }
 
+/** How the current agent got the ticket: 'ai' (still the AI's choice), 'manual' (a person assigned it) or 'unassigned'. */
+export function assignmentMethod(ticket) {
+  if (!ticket?.assigneeId) return 'unassigned';
+  return ticket.ai?.agentId === ticket.assigneeId && !ticket.returned ? 'ai' : 'manual';
+}
+
 /** The topic the AI found (Gemini or the keyword rules), and whether the current agent is still the AI's choice. */
 export function AiTopicBadge({ ticket }) {
   if (!ticket?.ai) return null;
-  const byAi = ticket.ai.agentId && ticket.assigneeId === ticket.ai.agentId;
+  const byAi = assignmentMethod(ticket) === 'ai';
   const gemini = ticket.ai.source === 'gemini';
   return (
     <span className="rx-ai" title={gemini ? 'Topic found by Gemini' : 'Topic found by keyword rules (simulated AI)'}>

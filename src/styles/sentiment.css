@@ -36,3 +36,18 @@
 .sentiment-quote { margin: 0.5rem 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--line); color: var(--ink-soft); font-size: 0.88rem; }
 .sentiment-card .btn { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.4rem; }
 .sentiment-card p { margin: 0.3rem 0; }
+
+/* Ticket lists at medium widths (tablet, small laptop): rows become 3-column cards so the
+   sentiment, routing badge and status stay visible without scrolling sideways.
+   Below 701px the shared 2-column cards in styles.css take over. */
+@media (min-width: 701px) and (max-width: 1199px) {
+  .table.ticket-table thead { display: none; }
+  .table.ticket-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem 1rem; padding: 0.9rem 1rem; border-bottom: 1px solid var(--line-soft); }
+  .table.ticket-table td { padding: 0; border: none; min-width: 0; white-space: normal; }
+  .table.ticket-table td:first-child { grid-column: 1 / -1; }
+  .table.ticket-table td:first-child:has(+ td[data-label="Subject"]) { grid-column: auto; }
+  .table.ticket-table td[data-label="Subject"] { grid-column: span 2; }
+  .table.ticket-table tr.sentiment-row-negative { background: color-mix(in srgb, var(--critical-bg) 55%, transparent); box-shadow: inset 3px 0 0 var(--critical); }
+  .table.ticket-table tr.sentiment-row-negative td, .table.ticket-table tr.sentiment-row-negative:hover td { background: none; box-shadow: none; }
+  .table.ticket-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-faint); margin-bottom: 0.15rem; }
+}

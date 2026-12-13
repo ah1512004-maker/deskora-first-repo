@@ -13,7 +13,7 @@ import { Loading, ErrorState, StatusBadge, PriorityBadge, Avatar, Alert } from '
 import TicketConversation from '../../components/TicketConversation.jsx';
 import { SentimentPanel } from '../../components/Sentiment.jsx';
 import {
-  FilePicker, AttachmentList, UnassignedBadge, Stars, useConfirm, FieldError, AiTopicBadge, PassedBackBadge,
+  FilePicker, AttachmentList, UnassignedBadge, Stars, useConfirm, FieldError, AiTopicBadge, PassedBackBadge, assignmentMethod,
 } from '../../components/roleUi.jsx';
 // AI Quality Supervisor (Hassan): pre-send reply check and the ticket's quality review.
 import { ReplyCheck, TicketQualityCard } from '../../components/QualityUi.jsx';
@@ -27,6 +27,8 @@ async function setStatusAndReview(id, s) {
     await alertIfPoorQuality(id);
   }
 }
+
+const METHOD_LABELS = { ai: 'AI (the recommended agent)', manual: 'Manual (assigned by a person)', unassigned: 'Unassigned (waiting for the company admin)' };
 
 function aiReason(ai) {
   if (!ai.agentName) return 'No active agent was available, so the ticket waits for the company admin.';
@@ -215,7 +217,11 @@ export default function AgentTicket() {
                 <dd>{t.ai.source === 'gemini' ? `Gemini${t.ai.model ? ` (${t.ai.model})` : ''}` : 'Keyword rules (simulated)'}</dd>
                 <dt>Topic</dt>
                 <dd>{t.ai.topic ?? 'No clear topic'}{t.ai.source !== 'gemini' && t.ai.keywords.length > 0 && <span className="sub">Matched words: {t.ai.keywords.join(', ')}</span>}</dd>
-                <dt>Why</dt><dd>{aiReason(t.ai)}</dd>
+                <dt>AI recommended</dt><dd>{t.ai.agentName ?? 'No agent'}<span className="sub">{formatDateTime(t.ai.at ?? t.createdAt)}</span></dd>
+                <dt>Why (AI)</dt><dd>{aiReason(t.ai)}</dd>
+                <dt>Assigned now</dt><dd>{t.assignee ? t.assignee.name : 'Nobody'}</dd>
+                <dt>Assignment</dt><dd>{METHOD_LABELS[assignmentMethod(t)]}</dd>
+                {t.returned && <><dt>Passed back</dt><dd>by {t.returned.byName}<span className="sub">{formatDateTime(t.returned.at)}</span></dd></>}
               </dl>
               {t.ai.source !== 'gemini' && <p className="muted small" style={{ marginTop: '0.6rem' }}>Gemini was not used, so keyword rules found the topic.</p>}
             </div>

@@ -42,7 +42,8 @@
 
 /* Layout helpers */
 .rx-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; margin-bottom: 1.25rem; }
-.rx-grid-wide { grid-template-columns: 2fr 1fr; }
+.rx-grid-wide { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } /* minmax(0, …): a wide table must not push the page wider */
+.rx-grid-wide .card.flush { overflow-x: auto; }
 .rx-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; align-items: start; }
 .rx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .rx-gap { margin-bottom: 1.25rem; }
