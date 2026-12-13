@@ -3,36 +3,29 @@
 // Nothing about it is shown on screen: when a key is available, "Check reply" and the review made
 // when a ticket is solved use Gemini; otherwise (or when a call fails) the simulated rules are used.
 //
-// The API key is NEVER in the code, in view/index.html or on GitHub. It is read from the git-ignored
-// .env.local file (VITE_GEMINI_API_KEY=...) and only by `npm run dev`. The double-click build
-// (view/index.html) therefore always uses the simulated AI.
+// The API key is NEVER in the browser, the code, view/index.html or GitHub. It is GEMINI_API_KEY in the
+// git-ignored .env.local, read by the Vite dev server (vite.config.js), which proxies /api/gemini to Google
+// and adds the key itself. So it works only with `npm run dev`; the double-click build uses the simulated AI.
 //
 // Note for the team: calling Google from the browser is not allowed by AGENTS.md (frontend only,
 // no external API). A real product would call Gemini from a backend.
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
+const ENDPOINT = './api/gemini/models'; // local proxy in the Vite dev server (vite.config.js)
 
-// Key from the git-ignored .env.local file (VITE_GEMINI_API_KEY). Read ONLY in `npm run dev`:
-// in `npm run build` this branch is removed, so the key never reaches view/index.html or GitHub.
-function apiKey() {
-  if (import.meta.env.DEV) return import.meta.env.VITE_GEMINI_API_KEY || '';
-  return '';
-}
-
-/** True when a key is available, so the quality reviewer can use the real AI. */
+/** True when the dev server's proxy has a key, so the quality reviewer can use the real AI. */
 export function geminiAvailable() {
-  return Boolean(apiKey());
+  // eslint-disable-next-line no-undef
+  return import.meta.env.DEV && typeof __GEMINI_PROXY__ !== 'undefined' && __GEMINI_PROXY__ === true;
 }
 
 /** Sends one prompt to Gemini and returns the parsed JSON answer. Throws on any problem. */
 async function askGemini(prompt) {
-  const key = apiKey();
-  if (!key) throw new Error('The AI is not connected.');
+  if (!geminiAvailable()) throw new Error('The AI is not connected.');
   const model = DEFAULT_GEMINI_MODEL;
   const res = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
