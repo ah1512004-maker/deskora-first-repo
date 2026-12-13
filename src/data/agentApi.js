@@ -90,6 +90,24 @@ export async function setTicketStatus(id, status) {
   });
 }
 
+/** The assigned agent hands the ticket back (not their topic). It becomes unassigned for the company admin to reassign. */
+export async function passBackTicket(id) {
+  const { user, company } = memberSession(['agent']);
+  mutate((db) => {
+    const t = findTicket(db, id, company.id);
+    if (t.assigneeId !== user.id) fail('Only the agent assigned to this ticket can pass it back.');
+    if (t.status !== 'open' && t.status !== 'pending') fail('Only open or pending tickets can be passed back.');
+    t.assigneeId = null;
+    t.returned = { byId: user.id, byName: user.name, at: now() };
+    t.updatedAt = now();
+    db.messages.push({
+      id: uid('m'), ticketId: id, authorType: 'agent', authorId: user.id, internal: true, createdAt: now(),
+      body: `Passed back to the company admin: not my topic${t.ai?.topic ? ` (${t.ai.topic})` : ''}. Please assign it to another agent.`,
+    });
+    notifyEvents.ticketReturned(db, t, user);
+  });
+}
+
 export async function setTicketPriority(id, priority) {
   const { company } = memberSession();
   if (!TICKET_PRIORITIES.includes(priority)) fail('Choose a priority.');

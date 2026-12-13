@@ -2,7 +2,7 @@
 // and internal notes from the team are NEVER returned here.
 
 import { readDb, mutate, uid, getSessionUserId } from './store.js';
-import { notifyEvents } from './api.js';
+import { notifyEvents, routeTicketWithAI } from './api.js';
 import { ROLES } from './roles.js';
 import {
   ensureRoleData, customerSession, fail, clean, now, byNewest, ticketThread, cleanAttachments, TICKET_CATEGORIES,
@@ -45,7 +45,7 @@ export async function createRequest({ subject, category, description, attachment
   if (!TICKET_CATEGORIES.includes(category)) fail('Choose a category.');
   if (clean(description).length < 10) fail('Describe the problem in at least 10 characters.');
   const files = cleanAttachments(attachments);
-  return mutate((db) => {
+  const created = mutate((db) => {
     const co = db.companies.find((c) => c.id === customer.companyId);
     const ticket = {
       id: uid('t'), companyId: co.id, number: co.nextTicketNumber++, subject: clean(subject), status: 'open', priority: 'medium',
@@ -59,6 +59,8 @@ export async function createRequest({ subject, category, description, attachment
     notifyEvents.newTicket(db, ticket, user.id);
     return { id: ticket.id, number: ticket.number };
   });
+  await routeTicketWithAI(created.id, `${clean(subject)}\n${clean(description)}`);
+  return created;
 }
 
 function myTicket(db, customer, id) {

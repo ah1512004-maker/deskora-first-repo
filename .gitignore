@@ -1,6 +1,7 @@
 node_modules
 dist
 *.local
+.env
 .DS_Store
 
 # Local secrets (the Gemini key lives outside the repo, see AGENTS.md)
