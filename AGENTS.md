@@ -12,7 +12,7 @@ Deskora is a SaaS help desk. A company uses it to answer its customers' support 
 - **Who buys it:** companies. They sign up, choose a paid plan and pay for it.
 - **Who uses it:** 4 roles: Super Admin, Company Admin, Support Agent, Customer (details in section 2).
 
-This repo is a **frontend prototype** (a course project). There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only.
+This repo is a **frontend prototype** (a course project). There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only. The only server code is a small local AI proxy (`server/`) that starts with `npm run dev` and calls Google Gemini for AI features (section 4).
 
 ## 2. Users & Channels
 
@@ -68,7 +68,7 @@ Every dashboard lives under `/app/<group>/*` inside the shared `AppLayout`: side
 
 ## 4. Tech & Structure
 
-**Frontend only.** There is no backend, no real database, no external API and no real payment or email. All data lives in the browser's `localStorage`.
+**Frontend + one local AI proxy.** There is no real database and no real payment, email or authentication. All data lives in the browser's `localStorage`. The one exception to "no backend / no external API" (agreed by the team) is the **local AI proxy** in `server/`, which runs inside the Vite dev server and is the only code that talks to Google Gemini (see "AI proxy" below).
 
 **Stack** (from `package.json`)
 - React 19 + Vite 8 (`@vitejs/plugin-react`), plain JavaScript (`.jsx`/`.js`), ES modules.
@@ -83,7 +83,8 @@ index.html            Vite entry (blank if double-clicked; not the review file)
 vite.config.js        base './', single-file build to dist/
 view/index.html       Generated review build (never edit by hand)
 view/dashboards.html  Shortcut page linking to the four dashboards
-src/main.jsx          Startup: path→hash redirect, initTheme(), ensureDb(), ensureRoleData(), providers
+server/               Local AI proxy for Gemini (runs inside npm run dev; never part of the build)
+src/main.jsx          Startup: path→hash redirect, initTheme(), ensureDb(), ensureRoleData(), startSentimentWatcher(), providers
 src/App.jsx           All routes and route guards
 src/components/       Layouts and shared UI
 src/data/             Mock API, fake data, localStorage store
@@ -100,6 +101,10 @@ src/pages/            Pages, grouped by area (marketing, dashboards, admin, comp
 | `src/data/api.js` | Core mock API: auth, tickets, customers, team, knowledge base, billing, help center, profile, notifications (`notifyEvents`) |
 | `src/data/platformApi.js`, `companyApi.js`, `agentApi.js`, `customerApi.js` | Role feature APIs (Super Admin, Company Admin, Agent, Customer) |
 | `src/data/dashboardApi.js` | Live numbers for the four overview dashboards |
+| `src/data/sentimentApi.js` | AI Sentiment Analysis: automatic analysis of new customer messages, keyword fallback, staff-only results (`db.sentiments`) |
+| `server/aiProxy.js` | Local AI proxy (Vite plugin): `GET /api/ai/status`, `POST /api/ai/<task>`; adds the Gemini key, localhost only, 12 requests/minute |
+| `server/aiTasks.js` | The AI tasks the proxy can run (prompt, JSON schema, answer check). Currently `sentiment` |
+| `server/README.md` | The shared proxy interface (requests, answers, errors) and how teammates add an AI task |
 | `src/data/roles.js` | Role ids, role groups and dashboard paths, notification types |
 | `src/data/plans.js` | Subscription plans (prices in Turkish lira), `formatMoney` |
 | `src/lib/auth.jsx` | `AuthProvider`, `useAuth`, `useLogout`, guards `RequireAuth`, `RequireRole`, `RequireGroup`, `DashboardRedirect` |
@@ -110,13 +115,13 @@ src/pages/            Pages, grouped by area (marketing, dashboards, admin, comp
 - `components/AppLayout.jsx`: the one logged-in layout for all roles: role-based sidebar (`navFor`), top bar with role label, `ThemeToggle`, `NotificationBell` and account menu.
 - `components/MarketingLayout.jsx`: public pages (login, landing, pricing, sign-up).
 - `components/ui.jsx`: `PageHeader`, `Field`, `Modal`, `Alert`, `StatusBadge`, `PriorityBadge`, `Avatar`, `Loading`, `ErrorState`, `EmptyState`, `SearchInput`, `Pagination`, `Dropdown`, `ConfirmDialog`, etc.
-- `components/roleUi.jsx` (forms, stars, file picker, status badges), `components/DashboardUi.jsx` (stat cards, donut, meter), `components/BarChart.jsx`, `components/TicketConversation.jsx`, `components/NotificationBell.jsx`.
+- `components/roleUi.jsx` (forms, stars, file picker, status badges), `components/DashboardUi.jsx` (stat cards, donut, meter), `components/BarChart.jsx`, `components/TicketConversation.jsx`, `components/NotificationBell.jsx`, `components/Sentiment.jsx` (sentiment badge, filter, ticket card; styles in `styles/sentiment.css`).
 - `components/roleNav.js`: sidebar link lists for each role.
 - Not routed (kept from team branches for reference): `AdminLayout.jsx`, `DashboardRoleLayout.jsx`, `RoleLayout.jsx`, `DashboardPlaceholder.jsx`, `pages/admin/*` except `AdminDashboard.jsx`, `pages/company/CompanyLayout.jsx`, `pages/agent/AgentLayout.jsx`, `pages/shared/ComingSoon.jsx`, `data/adminMock.js`, `data/roleMock.js`.
 
 **Mock API and data models**
 - Pages never touch `localStorage` directly: they call async functions in `src/data/*Api.js` / `api.js`, which check the session and role and throw `ApiError` with a readable message.
-- One database object in `localStorage` key **`deskora_db_v2`** with collections: `companies`, `users` (roles `super_admin`, `owner`, `admin`, `agent`, `customer`; customer users link to a customer via `customerId`), `customers`, `tickets` (rating stored on the ticket as `ticket.rating`), `messages` (`internal: true` = internal note), `articles`, `invoices`, `notifications`, `plans`, `planRequests`, `platformStaff`, `platformSettings`, `passwordResets`, `contactMessages`, `meta`.
+- One database object in `localStorage` key **`deskora_db_v2`** with collections: `companies`, `users` (roles `super_admin`, `owner`, `admin`, `agent`, `customer`; customer users link to a customer via `customerId`), `customers`, `tickets` (rating stored on the ticket as `ticket.rating`), `messages` (`internal: true` = internal note), `articles`, `invoices`, `notifications`, `plans`, `planRequests`, `platformStaff`, `platformSettings`, `passwordResets`, `contactMessages`, `sentiments` (ticket id → AI sentiment result; staff only, so it is never stored on the ticket that customer APIs return), `meta`.
 - Fake data lives in `src/data/seed.js` (base data) and `src/data/roleData.js` (`extendDemoData`). Reset it from the Company Admin "Help center" settings page (`/app/settings`).
 
 **State**
@@ -127,6 +132,19 @@ src/pages/            Pages, grouped by area (marketing, dashboards, admin, comp
 - `login(email, password)` compares a SHA-256 hash (`hashPassword` in `store.js`) with the user's saved hash. Demo only, not real security.
 - Demo accounts are listed in `DEMO_ACCOUNTS` (`seed.js`) and as buttons on the Login page. `#/roles` logs in as a demo person without a password.
 - Forgot/reset password and customer registration are simulated in `api.js` (no emails are sent). Users of a suspended company cannot log in.
+
+**AI proxy (Gemini)** (`server/`)
+- `npm run dev` (and `npm run preview`) serve the proxy at `/api/ai` on the same address as the app, so one command starts everything. It answers only requests from this computer.
+- The API key is read on each request from the `GEMINI_API_KEY` environment variable, or from the line `GEMINI_API_KEY=...` in `<home folder>/.deskora-secrets/gemini.env` (another file can be set with `GEMINI_KEY_FILE`). Each developer uses their own free key. The key never reaches the browser.
+- Model: `gemini-3.5-flash-lite` (stable, Gemini free tier; change with `GEMINI_MODEL`). Free-tier content may be used by Google to improve its products, so only synthetic demo text is sent.
+- To add an AI feature: add a task to `server/aiTasks.js` (`input`, `system`, `schema`, `clean`), then call `POST /api/ai/<task>` from a new `src/data/<feature>Api.js` with a fallback for when the proxy is not running.
+- `view/index.html` (opened from a file) has no proxy: AI features must fall back (sentiment shows a keyword estimate with a dashed outline).
+
+**AI Sentiment Analysis** (Ahmed, `sentimentApi.js`)
+- Every ticket gets the sentiment of its latest customer message: Positive, Neutral or Negative with an estimated confidence, emotion and a one-sentence explanation.
+- New customer messages (customer dashboard, public help center, staff-created tickets, customer replies) are analyzed automatically by Gemini: `startSentimentWatcher()` reacts to data changes in every open tab; a `pending` mark prevents double analysis.
+- Tickets that existed before the feature first ran (`meta.sentimentSince`) get a free keyword estimate, so demo data does not use AI quota. "Check with AI" on the ticket page re-checks one ticket with Gemini.
+- Staff see a Sentiment column, a sentiment filter and highlighted negative rows on All tickets (company admin) and My assigned tickets (agent), and a "Customer sentiment" card on the ticket page. Customers never see sentiment.
 
 **Routing** (`src/App.jsx`)
 - `/` = Login (entry page), `/home` = landing page, plus `/pricing`, `/signup`, `/register`, `/forgot-password`, `/reset-password`, `/help/:slug`, `/roles`.
@@ -151,7 +169,8 @@ src/pages/            Pages, grouped by area (marketing, dashboards, admin, comp
 
 1. Install Node.js 20.19+ (20.x) or 22.12 or newer (required by Vite 8 in `package-lock.json`: `^20.19.0 || >=22.12.0`).
 2. In the repo root, run `npm install` (once, and again when `package.json` changes).
-3. Run `npm run dev` and open http://localhost:5173. The page reloads on every save. Addresses use a `#`, for example `http://localhost:5173/#/roles`.
+3. Optional, for AI features: put your own Gemini API key in `<home folder>/.deskora-secrets/gemini.env` as one line `GEMINI_API_KEY=...` (outside the repo; never commit or paste it). Without it the app still works and shows keyword estimates.
+4. Run `npm run dev` and open http://localhost:5173. It also starts the local AI proxy (the terminal shows "AI proxy: ... API key found"). The page reloads on every save. Addresses use a `#`, for example `http://localhost:5173/#/roles`.
 
 **Before every commit:** run `npm run build`. It rebuilds `view/index.html` from `src`, so teammates can review the work with a double-click. Never edit `view/index.html` by hand.
 
@@ -194,8 +213,11 @@ Log in with the 4 demo account buttons on the Login page, or open #/roles to pic
 - Read the task requirements and write a short plan before implementing.
 - Work only on the branch you are assigned; check `git branch --show-current` first.
 - Never commit to, push to or work directly on `main`.
-- Keep Deskora strictly frontend-only: React + Vite in the browser.
-- Never add a backend, server, real database, external API, real authentication, real email or real payments.
+- Keep Deskora a browser app (React + Vite). The only server code allowed is the local AI proxy in `server/`, which runs inside `npm run dev` (agreed by the team for the AI features).
+- Never add another backend, server, real database, real authentication, real email or real payments. The only external API is Google Gemini (free tier), called only from `server/aiProxy.js`.
+- Never put an API key in the repo, in `src/`, in a `VITE_` variable, in `view/index.html` or in chat; it lives outside the repo (`~/.deskora-secrets/gemini.env`) or in the `GEMINI_API_KEY` environment variable.
+- Send only synthetic demo text to Gemini, never real customer data.
+- A new AI feature adds a task in `server/aiTasks.js` and its own `src/data/<feature>Api.js`, and must still work (with a fallback) when the proxy is not running.
 - Read and write data only through `src/data/*Api.js` / `api.js`; never access `localStorage` from pages.
 - Add fake data in `src/data/seed.js` or `src/data/roleData.js`; never create a second mock database.
 - Reuse the shared layouts and components (`AppLayout`, `ui.jsx`, `roleUi.jsx`, `DashboardUi.jsx`) and the `notifyEvents` notifications.

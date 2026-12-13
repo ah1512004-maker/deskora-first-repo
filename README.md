@@ -2,7 +2,7 @@
 
 Deskora is a SaaS help desk. Companies sign up, choose a paid plan, and use it to answer customer support tickets with their team.
 
-This is a frontend prototype for the Modern Software Development course, built with **React + Vite**. There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only.
+This is a frontend prototype for the Modern Software Development course, built with **React + Vite**. There is no backend or database yet: all data is saved in the browser (localStorage), and payments are demo only. AI features use a small local proxy (`server/`) that starts with `npm run dev` and calls Google Gemini; see AGENTS.md.
 
 ---
 
